@@ -1,4 +1,4 @@
-# PAH CRM
+# CRM
 
 A simple CRM for companies, commercial opportunities, and tasks. The interface is plain HTML, CSS, and JavaScript. A database and a European directory of padel businesses come later, after this CRM works.
 

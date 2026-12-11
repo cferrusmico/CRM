@@ -18,7 +18,7 @@ CRM.show = function (name) {
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  document.title = `${VIEW_TITLES[name]} · PAH CRM`;
+  document.title = `${VIEW_TITLES[name]} · CRM`;
   CRM.views[name].render(document.getElementById("view"));
 };
 

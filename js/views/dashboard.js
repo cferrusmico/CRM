@@ -22,7 +22,7 @@ CRM.views.dashboard = {
       </header>
       <section class="kpis">
         ${cards.map(([label, value, view]) => `
-          <button type="button" class="kpi" data-view="${view}">
+          <button type="button" class="kpi${label === "Pipeline value" ? " is-accent" : ""}" data-view="${view}">
             <span class="kpi-label">${label}</span>
             <strong class="kpi-value">${value}</strong>
           </button>

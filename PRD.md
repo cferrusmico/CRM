@@ -1,8 +1,8 @@
-# PAH CRM — Product requirements
+# CRM — Product requirements
 
 ## Purpose
 
-PAH CRM is a small web application for managing companies, commercial opportunities, and tasks.
+CRM is a small web application for managing companies, commercial opportunities, and tasks.
 
 The long-term goal is an automatically updated European database of padel clubs, retailers, and distributors. That database will live in the same Supabase project as the CRM and will let the operator add a business into the CRM without copying its details into a second record. It is out of scope until the CRM itself works.
 

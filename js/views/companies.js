@@ -56,7 +56,7 @@ function fillRows(root) {
       <td class="nowrap">${CRM.display(company.phone)}</td>
       <td>${CRM.display(company.country)}</td>
       <td>${CRM.display(company.city)}</td>
-      <td><span class="pill">${CRM.display(company.type)}</span></td>
+      <td><span class="pill" data-type="${CRM.escape(company.type)}">${CRM.display(company.type)}</span></td>
       <td class="nowrap">${websiteCell(company.website)}</td>
       <td class="notes">${CRM.display(company.notes)}</td>
       <td class="nowrap">
