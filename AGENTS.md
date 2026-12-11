@@ -18,15 +18,15 @@ Use HTML, CSS, and vanilla JavaScript only.
 
 Do not add React, TypeScript, a CSS framework, a router library, or a build step.
 
-Supabase, SQL, GitHub, and Vercel belong to later roadmap phases. Do not add them until that phase is approved.
+Connecting Supabase, authentication, and Vercel belong to later roadmap phases. Do not add them until that phase is approved. The table definitions in [sql/schema.sql](sql/schema.sql) are the approved database step.
 
 ## Phase gate
 
 Build one feature at a time. Do not start the next roadmap phase in [PRD.md](PRD.md) without the owner's approval.
 
-Current status: the frontend works with fictional data. [js/store.js](js/store.js) saves records in `localStorage` under `pah-crm-v1`. There is no database.
+Current status: the frontend works with fictional data. [js/store.js](js/store.js) saves records in `localStorage` under `pah-crm-v1`. [sql/schema.sql](sql/schema.sql) defines the Postgres tables. The app does not call them.
 
-Next phase, only after approval: create the database in Supabase. Do not connect the frontend in that same step unless the owner asks for the following phase too.
+Next phase, only after approval: connect the frontend to Supabase. Do not add authentication in that same step unless the owner asks for it too.
 
 Do not implement the European padel business database, imports, automatic discovery, or daily updates until that phase is approved.
 
@@ -42,7 +42,7 @@ Do not implement the European padel business database, imports, automatic discov
 
 Screens must not read or write records on their own. They call a store module (`js/store.js` once the frontend phase starts). The store is the only module that knows where the records live.
 
-- Next phase: the store keeps records in memory and mirrors them to `localStorage`.
+- Now: the store keeps records in memory and mirrors them to `localStorage`.
 - Later phase: the same function names call Supabase. The browser sends the anon key. Postgres stores the rows. Row Level Security is the authorization layer. There is no custom server in the current plan.
 
 When that swap happens, explain it as a change inside the store, not a rewrite of the screens.

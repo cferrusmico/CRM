@@ -4,7 +4,8 @@ const VIEW_TITLES = {
   dashboard: "Dashboard",
   companies: "Companies",
   pipeline: "Pipeline",
-  tasks: "Tasks"
+  tasks: "Tasks",
+  import: "Import"
 };
 
 let currentView = "dashboard";

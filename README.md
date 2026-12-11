@@ -1,8 +1,8 @@
 # CRM
 
-A simple CRM for companies, commercial opportunities, and tasks. The interface is plain HTML, CSS, and JavaScript. A database and a European directory of padel businesses come later, after this CRM works.
+A simple CRM for companies, commercial opportunities, and tasks. The interface is plain HTML, CSS, and JavaScript. The table definitions are in [sql/schema.sql](sql/schema.sql). The app still stores records in this browser. A European directory of padel businesses comes later.
 
-**Status:** the frontend runs in the browser with fictional data. Edits stay in this browser until a database exists. Supabase is not connected. Nothing is deployed.
+**Status:** the frontend runs in the browser with fictional data. Edits stay in this browser. The SQL schema is written and is not connected. Nothing is deployed.
 
 Requirements live in [PRD.md](PRD.md). Rules for coding agents live in [AGENTS.md](AGENTS.md).
 
@@ -13,8 +13,8 @@ Requirements live in [PRD.md](PRD.md). Rules for coding agents live in [AGENTS.m
 | Pages | HTML |
 | Presentation | CSS |
 | Behavior | Vanilla JavaScript |
-| Database (later) | Supabase, which is hosted Postgres |
-| Schema (later) | SQL |
+| Database (not connected) | Supabase, which is hosted Postgres |
+| Schema | SQL in [sql/schema.sql](sql/schema.sql). Run it in the Supabase SQL editor. |
 | Source control | GitHub |
 | Hosting (later) | Vercel |
 
@@ -36,13 +36,19 @@ Files that exist now:
 | --- | --- |
 | [index.html](index.html) | App shell: sidebar and the empty main area each screen fills. |
 | [css/main.css](css/main.css) | Layout, color, KPI cards, tables, forms, and the Kanban board. |
-| [js/data.js](js/data.js) | Sample records, the stage and company-type lists, and shared helpers (dates, money, escaping text). |
+| [js/data.js](js/data.js) | Sample records, the stage, contact-channel, and company-type lists, and shared helpers (dates and escaping text). |
 | [js/store.js](js/store.js) | The only module that reads and writes records. It keeps them in memory and mirrors them to `localStorage`. |
 | [js/app.js](js/app.js) | Sidebar navigation. Shows one screen and redraws it when the store changes. |
-| [js/views/dashboard.js](js/views/dashboard.js) | Five KPI cards calculated by the store. |
+| [js/import-file.js](js/import-file.js) | Reads a CSV, Excel, or text PDF into a table of headers and rows. It does not save anything. |
+| [js/views/dashboard.js](js/views/dashboard.js) | Four KPI cards calculated by the store. |
 | [js/views/companies.js](js/views/companies.js) | Company table, search, filters, and the add, edit, and delete form. |
-| [js/views/pipeline.js](js/views/pipeline.js) | Kanban columns, previous and next actions, and the add-opportunity form. |
+| [js/views/pipeline.js](js/views/pipeline.js) | Kanban columns, drag-and-drop ordering, the contact tag, and the add and edit form. |
 | [js/views/tasks.js](js/views/tasks.js) | Task list, completion toggle, filter, and the add-task form. |
+| [js/views/import.js](js/views/import.js) | File import preview and the button that sends checked rows to the Lead column. |
+| [js/vendor/xlsx.full.min.js](js/vendor/xlsx.full.min.js) | SheetJS 0.18.5. Reads `.xlsx` and `.xls` files in the browser. Apache-2.0. |
+| [js/vendor/pdf.min.js](js/vendor/pdf.min.js) | PDF.js. Reads text from a PDF so a text table can become rows. |
+| [js/vendor/pdf.worker.min.js](js/vendor/pdf.worker.min.js) | Background worker used by PDF.js. |
+| [sql/schema.sql](sql/schema.sql) | Creates the companies, opportunities, and tasks tables, loads the fictional sample, and turns on Row Level Security with no policies yet. The app does not call it. |
 | [.gitignore](.gitignore) | Keeps `.env`, `.DS_Store`, and local Supabase temp folders out of git. |
 | [PRD.md](PRD.md) | What the product is, which records and screens it has, and the phase order. |
 | [AGENTS.md](AGENTS.md) | How an agent should work in this repo: stack, phase gate, security, testing. |
@@ -65,7 +71,7 @@ flowchart LR
 
 The solid arrow is what the app does now. A screen asks the store for records. The store reads and writes `localStorage`. There is no server.
 
-The dotted arrows are later and not started. The page will call Supabase with the public anon key. Postgres will store the rows. Row Level Security will decide what the signed-in user can read or write. The service role key stays off the frontend and out of git, because it bypasses those rules. That change is meant to happen inside `js/store.js`, so the screens can stay as they are.
+The dotted arrows are the connection, and that has not started. [sql/schema.sql](sql/schema.sql) already defines the three tables. The page will later call Supabase with the public anon key, and that change stays inside `js/store.js`. Row Level Security is already on, with no policies, so the anon key cannot read or write rows. The policies that allow a signed-in user come with login. The service role key stays off the frontend and out of git, because it bypasses those rules.
 
 ## Roadmap
 
@@ -73,7 +79,7 @@ Do not start the next item without approval. Authentication and Row Level Securi
 
 1. Project structure and documentation. Done.
 2. Frontend with fictional data. Done. Records stay in this browser.
-3. Database in Supabase.
+3. Database in Supabase. The schema is written in [sql/schema.sql](sql/schema.sql). Create a Supabase project and run that file once in the SQL editor. The app still uses this browser. Login is still later.
 4. Connect the frontend to Supabase.
 5. CRUD operations against the database.
 6. Authentication and database security.
@@ -83,15 +89,16 @@ Do not start the next item without approval. Authentication and Row Level Securi
 
 ## What the frontend does
 
-1. **App shell.** Sidebar links for Dashboard, Companies, Pipeline, and Tasks. Light gray page, white cards, a system font, and one blue accent. On a narrow screen the sidebar becomes a top bar. There is no router library.
+1. **App shell.** Sidebar links for Dashboard, Companies, Pipeline, Tasks, and Import. Light gray page, white cards, Plus Jakarta Sans, and one violet accent. On a narrow screen the sidebar becomes a top bar. There is no router library.
 2. **Fictional data.** Eight sample companies, eight opportunities, and six tasks. The store copies them into `localStorage` on the first visit. Screens call `listCompanies`, `saveCompany`, and the other store functions. They never touch `localStorage` themselves.
-3. **Dashboard.** Total companies. Active opportunities (stage is not Won or Lost). Sum of their value in EUR. Count of Won. Incomplete tasks due today or within the next six days (seven dates in all).
+3. **Dashboard.** Total companies. Active opportunities (stage is not Won or Lost). Count of Won. Incomplete tasks due today or within the next six days (seven dates in all).
 4. **Companies.** Table, search on name, contact, email, and city, filters for country and type (Club, Retailer, Distributor, Other). A form to add and edit. Delete asks for confirmation. If the company has opportunities or tasks, the confirmation says those will be deleted too, and the store removes them so no record points at a missing company.
-5. **Pipeline.** One column per stage: New, Contacted, Qualified, Proposal, Negotiation, Won, Lost. A card shows title, company, and value. Drag a card onto any column, or use Previous and Next to move it one stage. You can add or delete an opportunity. On a phone, use the buttons, because browser drag-and-drop is unreliable there.
+5. **Pipeline.** One column per stage: Lead, Contact, B2B registration pending, Registered, Won, Lost. A card shows the title, the company, email, phone, and how they were contacted (Call, WhatsApp, SMS, Email, Web form, or Instagram). The website is only inside Edit. A three-dot menu in the corner offers Edit and Delete. Choosing New company in that window creates the company together with the deal, or reuses a company of the same name. Drag a card to any slot in a column, including higher or lower in the same column. On a phone, change the stage inside Edit, because browser drag-and-drop is unreliable there.
 6. **Tasks.** Description, company name, due date, and a completion checkbox. Filter by open, done, or overdue. You can add or delete a task.
+7. **Import.** Choose a CSV, Excel, or PDF file. The screen shows its columns and one row per client. **Send to Leads** creates a company, when that name is new, and a Lead card at the bottom of that column. A CSV can use commas or semicolons. Excel files are read with SheetJS. A PDF becomes a table only when it contains real text in columns; a scanned PDF shows a message instead. Open the app from the local server to read PDFs. The file is not stored.
 
 Text typed into the app is escaped before it is inserted as HTML, so a company name cannot become markup.
 
 ## What is not in this repository yet
 
-No Supabase project, no SQL, no login, no Row Level Security, no Vercel deployment, and no importer or daily job for European padel businesses.
+No connection from the app to Supabase, no login, no Row Level Security policies, no project URL or keys, no Vercel deployment, and no importer or daily job for European padel businesses. The Import screen only reads a file you choose. [sql/schema.sql](sql/schema.sql) defines the tables and turns Row Level Security on without policies, so the public anon key cannot read them. The Supabase table editor can still show the sample rows, because that screen bypasses the lock.

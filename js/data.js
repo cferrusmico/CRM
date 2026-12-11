@@ -3,14 +3,15 @@
 const CRM = {};
 
 CRM.STAGES = [
-  "New",
-  "Contacted",
-  "Qualified",
-  "Proposal",
-  "Negotiation",
+  "Lead",
+  "Contact",
+  "B2B registration pending",
+  "Registered",
   "Won",
   "Lost"
 ];
+
+CRM.CHANNELS = ["Call", "WhatsApp", "SMS", "Email", "Web form", "Instagram"];
 
 CRM.TYPES = ["Club", "Retailer", "Distributor", "Other"];
 
@@ -51,14 +52,6 @@ CRM.displayDate = function (iso) {
     month: "short",
     year: "numeric"
   });
-};
-
-CRM.money = function (value) {
-  return new Intl.NumberFormat("en-IE", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0
-  }).format(Number(value) || 0);
 };
 
 CRM.isOpenStage = function (stage) {
@@ -178,14 +171,14 @@ CRM.createSeed = function () {
       }
     ],
     opportunities: [
-      { id: "o1", title: "Lighting upgrade", companyId: "c1", value: 18000, stage: "Proposal" },
-      { id: "o2", title: "Winter apparel order", companyId: "c2", value: 7500, stage: "Negotiation" },
-      { id: "o3", title: "Member starter kits", companyId: "c4", value: 12000, stage: "Qualified" },
-      { id: "o4", title: "Court lighting call", companyId: "c7", value: 6400, stage: "Contacted" },
-      { id: "o5", title: "New club fit-out", companyId: "c6", value: 25000, stage: "New" },
-      { id: "o6", title: "Indoor court package", companyId: "c5", value: 15000, stage: "Won" },
-      { id: "o7", title: "Brochure partnership", companyId: "c8", value: 2000, stage: "Lost" },
-      { id: "o8", title: "West France wholesale", companyId: "c3", value: 9800, stage: "Contacted" }
+      { id: "o1", title: "Lighting upgrade", companyId: "c1", stage: "B2B registration pending", channel: "Email", position: 0 },
+      { id: "o2", title: "Winter apparel order", companyId: "c2", stage: "Won", channel: "Call", position: 1 },
+      { id: "o3", title: "Member starter kits", companyId: "c4", stage: "Registered", channel: "Web form", position: 0 },
+      { id: "o4", title: "Court lighting call", companyId: "c7", stage: "Contact", channel: "Call", position: 0 },
+      { id: "o5", title: "New club fit-out", companyId: "c6", stage: "Lead", channel: "", position: 0 },
+      { id: "o6", title: "Indoor court package", companyId: "c5", stage: "Won", channel: "Email", position: 0 },
+      { id: "o7", title: "Brochure partnership", companyId: "c8", stage: "Lost", channel: "SMS", position: 0 },
+      { id: "o8", title: "West France wholesale", companyId: "c3", stage: "Contact", channel: "WhatsApp", position: 1 }
     ],
     tasks: [
       {

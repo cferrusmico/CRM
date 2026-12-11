@@ -18,7 +18,7 @@ The operator can:
 
 - Read dashboard totals calculated from the current records.
 - Add, edit, delete, search, and filter companies.
-- Move an opportunity from stage to stage and see pipeline value change.
+- Move an opportunity between stages and reorder it inside a column.
 - Add tasks linked to a company, and mark them complete.
 
 ## Technology
@@ -66,20 +66,20 @@ The pipeline and the dashboard need this record, even though the original field 
 | id | Stable identifier |
 | title | Short name of the deal |
 | company | Relation to one company |
-| value | Amount in EUR |
+| channel | How the operator contacted them: Call, WhatsApp, SMS, Email, Web form, or Instagram. Empty until chosen |
 | stage | One of the pipeline stages below |
+| position | Order inside the stage. 0 is the top of the column |
 
 Stages, in order:
 
-1. New
-2. Contacted
-3. Qualified
-4. Proposal
-5. Negotiation
-6. Won
-7. Lost
+1. Lead
+2. Contact
+3. B2B registration pending
+4. Registered
+5. Won
+6. Lost
 
-An opportunity is **active** when its stage is neither Won nor Lost. **Pipeline value** is the sum of `value` for active opportunities. **Won opportunities** is the count of records in Won.
+An opportunity is **active** when its stage is neither Won nor Lost. **Won opportunities** is the count of records in Won.
 
 ### Task
 
@@ -97,11 +97,10 @@ An **upcoming** task is incomplete and due within the next 7 days, including tod
 
 ### Dashboard
 
-Five figures, all derived from the records above:
+Four figures, all derived from the records above:
 
 - Total companies
 - Active opportunities
-- Pipeline value (EUR)
 - Won opportunities
 - Upcoming tasks
 
@@ -114,18 +113,30 @@ Five figures, all derived from the records above:
 
 ### Pipeline
 
-A Kanban board with one column per stage. Each card shows the title, the company name, and the value in EUR. The operator can drag a card onto any column, or move it to the previous or next stage with the buttons. Cards inside a column stay sorted by value.
+A Kanban board with one column per stage. Each card shows the title, the company name, the company's email and phone, and a tag for how the operator contacted them. A three-dot menu in the corner offers Edit and Delete. The edit window holds the title, company, stage, email, phone, link, and contact channel, in that order, plus Delete. Choosing New company in that list shows the company name, contact name, country, city, type, and notes, and saving creates the company with the deal. A company with the same name is reused. The website is only in that window. Email, phone, and link are saved on the company. Dragging a card chooses the column and the slot inside it, including a higher or lower place in the same column. The stage is changed inside Edit.
 
 ### Tasks
 
 A list showing description, related company, due date, and completion. The operator can filter by open, done, or overdue, and can toggle completion.
 
+### Import
+
+The operator chooses a CSV, Excel, or PDF file. The screen shows that file as a table: the first row is the column names, and each following row is one client. Nothing is saved until the operator presses **Send to Leads**.
+
+Checked rows become companies and opportunities in the Lead column, at the bottom, in file order. A column named company, club, client, or name is used as the company name. Contact, email, phone, country, city, website, and type fill those fields when the header matches. Every other column is kept in the company notes.
+
+A CSV is read by the app. Commas and semicolons both work, so an Excel “Save As CSV” file from a European computer works. A real `.xlsx` or `.xls` file is read by a local copy of SheetJS. A PDF is read by a local copy of PDF.js, and only when the page contains real text laid out in columns. A scanned PDF has no text to read, and the screen says so. The PDF reader needs the page to be opened from a local server, not as a `file://` page.
+
+Sending the same client again does not create a second Lead card for that company. The file itself is not stored.
+
+This is not the later import from an external European business database. That import stays out of scope.
+
 ## How the pieces communicate
 
 Two stages, on purpose:
 
-1. **Next phase.** The browser holds fictional companies, opportunities, and tasks. Creating, editing, and deleting update that data and a copy in `localStorage`, so a refresh keeps the changes. There is no server.
-2. **Later phase.** The same screens call Supabase. The page sends the public anon key. Postgres stores the rows. Row Level Security decides which rows the signed-in user may read or write. There is no separate custom server in the current plan.
+1. **Now.** The browser holds fictional companies, opportunities, and tasks. Creating, editing, and deleting update that data and a copy in `localStorage`, so a refresh keeps the changes. [sql/schema.sql](sql/schema.sql) defines the same records in Postgres. The screens do not call it yet.
+2. **Later phase.** The same screens call Supabase. The page sends the public anon key. Postgres stores the rows. Row Level Security is already enabled on the tables, with no policies, so the anon key cannot read or write until login adds those policies. There is no separate custom server in the current plan.
 
 The service role key bypasses Row Level Security. It must never be placed in frontend code or committed to git.
 
@@ -133,9 +144,9 @@ The CRM and the future padel database share one Supabase project. Tables will be
 
 ## Non-goals until a later approved phase
 
-- Connecting Supabase, writing SQL, or turning on authentication
-- Row Level Security policies
-- Importing companies from external databases
+- Connecting the frontend to Supabase, or turning on authentication
+- Row Level Security policies. The tables enable the lock. The rules that let a signed-in user through come with login.
+- Importing companies from an external European business database
 - Searching a live European business directory
 - Discovering new businesses automatically
 - A daily update job
@@ -148,7 +159,7 @@ Each phase waits for explicit approval before the next one starts.
 
 1. Project structure and documentation. Done.
 2. Frontend with fictional data. Done. Add, edit, and delete persist in the browser.
-3. Database in Supabase.
+3. Database in Supabase. Schema written in [sql/schema.sql](sql/schema.sql). Run that file once in the Supabase SQL editor. The app is not connected, and login is still later.
 4. Connect the frontend to Supabase.
 5. CRUD operations against the database.
 6. Authentication and database security. Required before real business data or a public deploy.

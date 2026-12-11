@@ -1,18 +1,59 @@
-/* Kanban board. Drag a card to any column, or move it one stage with the buttons. */
+/* Kanban board. Drag a card to a slot in any column. The corner menu opens the deal. */
 
 CRM.views = CRM.views || {};
+
+let menuClick = null;
+
+const NEW_COMPANY = "new";
 
 function companyOptions(selectedId) {
   const companies = CRM.store.listCompanies().sort((a, b) => a.name.localeCompare(b.name));
   const options = companies.map((company) => `
     <option value="${CRM.escape(company.id)}"${company.id === selectedId ? " selected" : ""}>${CRM.escape(company.name)}</option>
   `).join("");
-  return `<option value="">Select a company</option>${options}`;
+  const newSelected = selectedId === NEW_COMPANY ? " selected" : "";
+  return `<option value="">Select a company</option><option value="${NEW_COMPANY}"${newSelected}>New company</option>${options}`;
 }
 
-function companyName(id) {
-  const company = CRM.store.getCompany(id);
-  return company ? company.name : "Unknown company";
+function typeOptions(selected) {
+  const current = selected || CRM.TYPES[0];
+  return CRM.TYPES.map((name) => `
+    <option value="${CRM.escape(name)}"${name === current ? " selected" : ""}>${CRM.escape(name)}</option>
+  `).join("");
+}
+
+function companyOf(id) {
+  return CRM.store.getCompany(id);
+}
+
+function emailLink(email) {
+  const value = String(email || "").trim();
+  if (!value) return "—";
+  return `<a href="mailto:${CRM.escape(value)}">${CRM.escape(value)}</a>`;
+}
+
+function channelOptions(selected) {
+  const blank = `<option value=""${!selected ? " selected" : ""}>Not set</option>`;
+  const options = CRM.CHANNELS.map((name) => `
+    <option value="${CRM.escape(name)}"${name === selected ? " selected" : ""}>${CRM.escape(name)}</option>
+  `).join("");
+  return blank + options;
+}
+
+function stageOptions(selected) {
+  return CRM.STAGES.map((stage) => `
+    <option value="${CRM.escape(stage)}"${stage === selected ? " selected" : ""}>${CRM.escape(stage)}</option>
+  `).join("");
+}
+
+/* Index among the cards that stay on the board, ignoring the card being dragged. */
+function dropIndex(column, clientY) {
+  const cards = [...column.querySelectorAll(".card")].filter((card) => !card.classList.contains("is-dragging"));
+  for (let index = 0; index < cards.length; index += 1) {
+    const rect = cards[index].getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) return index;
+  }
+  return cards.length;
 }
 
 CRM.views.pipeline = {
@@ -21,28 +62,36 @@ CRM.views.pipeline = {
     const columns = CRM.STAGES.map((stage) => {
       const cards = opportunities
         .filter((item) => item.stage === stage)
-        .sort((a, b) => b.value - a.value);
+        .sort((a, b) => a.position - b.position);
       const body = cards.length
         ? cards.map((card) => {
-          const index = CRM.STAGES.indexOf(stage);
+          const company = companyOf(card.companyId);
+          const name = company ? company.name : "Unknown company";
           return `
             <article class="card" draggable="true" data-id="${CRM.escape(card.id)}">
-              <h3>${CRM.display(card.title)}</h3>
-              <p>${CRM.escape(companyName(card.companyId))}</p>
-              <p class="card-value">${CRM.money(card.value)}</p>
-              <div class="card-actions">
-                <button type="button" class="ghost" data-move="-1"${index === 0 ? " disabled" : ""}>Previous</button>
-                <button type="button" class="ghost" data-move="1"${index === CRM.STAGES.length - 1 ? " disabled" : ""}>Next</button>
+              <div class="card-menu">
+                <button type="button" class="card-more" data-more aria-expanded="false" aria-label="Card actions">⋯</button>
+                <div class="card-menu-list" hidden>
+                  <button type="button" data-edit>Edit</button>
+                  <button type="button" data-delete-card>Delete</button>
+                </div>
               </div>
-              <button type="button" class="card-delete" data-delete>Delete</button>
+              <h3>${CRM.display(card.title)}</h3>
+              <p>${CRM.escape(name)}</p>
+              <p>${emailLink(company && company.email)}</p>
+              <p>${CRM.display(company && company.phone)}</p>
+              <label class="channel">
+                <span class="visually-hidden">How we contacted them</span>
+                <select data-channel>${channelOptions(card.channel)}</select>
+              </label>
             </article>
           `;
         }).join("")
         : `<p class="column-empty">No opportunities</p>`;
       return `
-        <section class="column" data-stage="${stage}">
+        <section class="column" data-stage="${CRM.escape(stage)}">
           <header>
-            <h2>${stage}</h2>
+            <h2>${CRM.escape(stage)}</h2>
             <span class="column-count">${cards.length}</span>
           </header>
           <div class="cards">${body}</div>
@@ -54,7 +103,7 @@ CRM.views.pipeline = {
       <header class="page-header">
         <div>
           <h1>Pipeline</h1>
-          <p class="lede">Drag a deal to any column, or move it one stage at a time. Won and Lost leave the active pipeline.</p>
+          <p class="lede">Drag a deal to any position in a column. Change its stage inside Edit. Won and Lost leave the active pipeline.</p>
         </div>
         <button type="button" class="primary" data-add>Add opportunity</button>
       </header>
@@ -62,6 +111,7 @@ CRM.views.pipeline = {
       <dialog aria-labelledby="opportunity-dialog-title">
         <form class="dialog-form">
           <h2 id="opportunity-dialog-title">Add opportunity</h2>
+          <input type="hidden" name="id">
           <div class="form-grid">
             <label class="span-2">Title
               <input name="title" required>
@@ -69,16 +119,44 @@ CRM.views.pipeline = {
             <label class="span-2">Company
               <select name="companyId" required>${companyOptions("")}</select>
             </label>
-            <label>Value (EUR)
-              <input name="value" type="number" min="0" step="1" required>
+            <div class="form-grid span-2" data-new-company hidden>
+              <label class="span-2">Company name
+                <input name="companyName">
+              </label>
+              <label>Contact name
+                <input name="contactName">
+              </label>
+              <label>Country
+                <input name="country">
+              </label>
+              <label>City
+                <input name="city">
+              </label>
+              <label>Company type
+                <select name="companyType">${typeOptions("")}</select>
+              </label>
+              <label class="span-2">Notes
+                <textarea name="notes"></textarea>
+              </label>
+            </div>
+            <label class="span-2">Stage
+              <select name="stage">${stageOptions("Lead")}</select>
             </label>
-            <label>Stage
-              <select name="stage">
-                ${CRM.STAGES.map((stage) => `<option value="${stage}">${stage}</option>`).join("")}
-              </select>
+            <label class="span-2">Email
+              <input name="email" type="email">
+            </label>
+            <label class="span-2">Phone number
+              <input name="phone">
+            </label>
+            <label class="span-2">Link
+              <input name="website">
+            </label>
+            <label class="span-2">How we contacted them
+              <select name="channel">${channelOptions("")}</select>
             </label>
           </div>
           <div class="form-actions">
+            <button type="button" class="danger-text" data-delete hidden>Delete</button>
             <button type="button" class="ghost" data-cancel>Cancel</button>
             <button type="submit" class="primary">Save</button>
           </div>
@@ -86,23 +164,88 @@ CRM.views.pipeline = {
       </dialog>
     `;
 
+    const dialog = root.querySelector("dialog");
+    const form = dialog.querySelector("form");
+
+    const newCompanyFields = form.querySelector("[data-new-company]");
+
+    function showNewCompany(isNew) {
+      newCompanyFields.hidden = !isNew;
+      form.elements.companyName.required = isNew;
+    }
+
+    function fillContact(companyId) {
+      const company = companyOf(companyId);
+      form.elements.email.value = company ? company.email : "";
+      form.elements.phone.value = company ? company.phone : "";
+      form.elements.website.value = company ? company.website : "";
+    }
+
+    function openDialog(opportunity) {
+      const companyId = opportunity ? opportunity.companyId : "";
+      form.elements.id.value = opportunity ? opportunity.id : "";
+      form.elements.title.value = opportunity ? opportunity.title : "";
+      form.elements.companyId.innerHTML = companyOptions(companyId);
+      form.elements.companyName.value = "";
+      form.elements.contactName.value = "";
+      form.elements.country.value = "";
+      form.elements.city.value = "";
+      form.elements.companyType.innerHTML = typeOptions("");
+      form.elements.notes.value = "";
+      form.elements.stage.innerHTML = stageOptions(opportunity ? opportunity.stage : "Lead");
+      form.elements.channel.innerHTML = channelOptions(opportunity ? opportunity.channel : "");
+      showNewCompany(false);
+      fillContact(companyId);
+      dialog.querySelector("[data-delete]").hidden = !opportunity;
+      dialog.querySelector("#opportunity-dialog-title").textContent = opportunity ? "Edit opportunity" : "Add opportunity";
+      dialog.showModal();
+    }
+
     root.querySelector("[data-add]").addEventListener("click", () => {
-      if (!CRM.store.listCompanies().length) {
-        window.alert("Add a company before you create an opportunity.");
-        return;
-      }
-      root.querySelector("dialog").showModal();
+      openDialog(null);
     });
     root.querySelector("[data-cancel]").addEventListener("click", () => {
-      root.querySelector("dialog").close();
+      dialog.close();
     });
+    form.elements.companyId.addEventListener("change", () => {
+      const companyId = form.elements.companyId.value;
+      if (companyId === NEW_COMPANY) {
+        showNewCompany(true);
+        fillContact("");
+        return;
+      }
+      showNewCompany(false);
+      fillContact(companyId);
+    });
+    dialog.querySelector("[data-delete]").addEventListener("click", () => {
+      const title = form.elements.title.value.trim() || "this opportunity";
+      if (!window.confirm(`Delete ${title}?`)) return;
+      CRM.store.deleteOpportunity(form.elements.id.value);
+    });
+
     const board = root.querySelector(".board");
+
+    function clearDropMarks() {
+      board.querySelectorAll(".is-dragging, .is-drop-target, .is-insert-before, .is-insert-end").forEach((item) => {
+        item.classList.remove("is-dragging", "is-drop-target", "is-insert-before", "is-insert-end");
+      });
+    }
+
+    function showInsert(column, index) {
+      board.querySelectorAll(".is-insert-before, .is-insert-end").forEach((item) => {
+        item.classList.remove("is-insert-before", "is-insert-end");
+      });
+      const cards = [...column.querySelectorAll(".card")].filter((card) => !card.classList.contains("is-dragging"));
+      if (index < cards.length) cards[index].classList.add("is-insert-before");
+      else column.querySelector(".cards").classList.add("is-insert-end");
+    }
+
     board.addEventListener("pointerdown", (event) => {
-      board.dataset.dragFromButton = event.target.closest("button") ? "1" : "";
+      board.dataset.dragFromControl = event.target.closest("button, select, a") ? "1" : "";
     });
     board.addEventListener("dragstart", (event) => {
       const card = event.target.closest(".card");
-      if (!card || board.dataset.dragFromButton === "1") {
+      if (!card || board.dataset.dragFromControl === "1") {
         event.preventDefault();
         return;
       }
@@ -119,48 +262,93 @@ CRM.views.pipeline = {
         if (item !== column) item.classList.remove("is-drop-target");
       });
       column.classList.add("is-drop-target");
+      showInsert(column, dropIndex(column, event.clientY));
     });
     board.addEventListener("dragleave", (event) => {
       const column = event.target.closest(".column");
       if (!column || column.contains(event.relatedTarget)) return;
-      column.classList.remove("is-drop-target");
+      column.classList.remove("is-drop-target", "is-insert-end");
+      column.querySelectorAll(".is-insert-before").forEach((item) => item.classList.remove("is-insert-before"));
     });
     board.addEventListener("drop", (event) => {
       const column = event.target.closest(".column");
       if (!column) return;
       event.preventDefault();
       const id = event.dataTransfer.getData("text/plain");
-      column.classList.remove("is-drop-target");
-      CRM.store.setOpportunityStage(id, column.dataset.stage);
+      const index = dropIndex(column, event.clientY);
+      clearDropMarks();
+      CRM.store.placeOpportunity(id, column.dataset.stage, index);
     });
     board.addEventListener("dragend", () => {
-      board.dataset.dragFromButton = "";
-      board.querySelectorAll(".is-dragging, .is-drop-target").forEach((item) => {
-        item.classList.remove("is-dragging", "is-drop-target");
-      });
+      board.dataset.dragFromControl = "";
+      clearDropMarks();
     });
-    board.addEventListener("click", (event) => {
-      const card = event.target.closest(".card");
-      if (!card) return;
-      if (event.target.closest("[data-move]")) {
-        CRM.store.moveOpportunity(card.dataset.id, Number(event.target.closest("[data-move]").dataset.move));
+    board.addEventListener("change", (event) => {
+      const select = event.target.closest("[data-channel]");
+      if (!select) return;
+      const card = select.closest(".card");
+      CRM.store.setOpportunityChannel(card.dataset.id, select.value);
+    });
+    if (menuClick) root.removeEventListener("click", menuClick);
+    menuClick = (event) => {
+      const more = event.target.closest("[data-more]");
+      if (more) {
+        const list = more.nextElementSibling;
+        const opening = list.hidden;
+        root.querySelectorAll(".card-menu-list").forEach((item) => {
+          item.hidden = true;
+        });
+        root.querySelectorAll("[data-more]").forEach((button) => {
+          button.setAttribute("aria-expanded", "false");
+        });
+        list.hidden = !opening;
+        more.setAttribute("aria-expanded", opening ? "true" : "false");
         return;
       }
-      if (event.target.closest("[data-delete]")) {
-        const title = card.querySelector("h3").textContent;
-        if (!window.confirm(`Delete ${title}?`)) return;
-        CRM.store.deleteOpportunity(card.dataset.id);
+      const action = event.target.closest("[data-edit], [data-delete-card]");
+      root.querySelectorAll(".card-menu-list").forEach((item) => {
+        item.hidden = true;
+      });
+      root.querySelectorAll("[data-more]").forEach((button) => {
+        button.setAttribute("aria-expanded", "false");
+      });
+      if (!action) return;
+      const card = action.closest(".card");
+      if (action.hasAttribute("data-edit")) {
+        const opportunity = CRM.store.listOpportunities().find((item) => item.id === card.dataset.id);
+        if (opportunity) openDialog(opportunity);
+        return;
       }
-    });
-    root.querySelector("form").addEventListener("submit", (event) => {
+      const title = card.querySelector("h3").textContent;
+      if (!window.confirm(`Delete ${title}?`)) return;
+      CRM.store.deleteOpportunity(card.dataset.id);
+    };
+    root.addEventListener("click", menuClick);
+    form.addEventListener("submit", (event) => {
       event.preventDefault();
       const data = Object.fromEntries(new FormData(event.currentTarget));
-      CRM.store.saveOpportunity({
+      const opportunity = {
+        id: data.id,
         title: data.title,
-        companyId: data.companyId,
-        value: data.value,
-        stage: data.stage
-      });
+        stage: data.stage,
+        channel: data.channel,
+        email: data.email,
+        phone: data.phone,
+        website: data.website
+      };
+      if (data.companyId === NEW_COMPANY) {
+        opportunity.newCompany = {
+          name: data.companyName,
+          contactName: data.contactName,
+          country: data.country,
+          city: data.city,
+          type: data.companyType,
+          notes: data.notes
+        };
+      } else {
+        opportunity.companyId = data.companyId;
+      }
+      CRM.store.saveOpportunity(opportunity);
     });
   }
 };

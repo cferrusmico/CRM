@@ -1,4 +1,4 @@
-/* Five figures calculated from the records in the store. */
+/* Four figures calculated from the records in the store. */
 
 CRM.views = CRM.views || {};
 
@@ -8,7 +8,6 @@ CRM.views.dashboard = {
     const cards = [
       ["Total companies", metrics.totalCompanies, "companies"],
       ["Active opportunities", metrics.activeOpportunities, "pipeline"],
-      ["Pipeline value", CRM.money(metrics.pipelineValue), "pipeline"],
       ["Won opportunities", metrics.wonOpportunities, "pipeline"],
       ["Upcoming tasks", metrics.upcomingTasks, "tasks"]
     ];
@@ -22,7 +21,7 @@ CRM.views.dashboard = {
       </header>
       <section class="kpis">
         ${cards.map(([label, value, view]) => `
-          <button type="button" class="kpi${label === "Pipeline value" ? " is-accent" : ""}" data-view="${view}">
+          <button type="button" class="kpi" data-view="${view}">
             <span class="kpi-label">${label}</span>
             <strong class="kpi-value">${value}</strong>
           </button>

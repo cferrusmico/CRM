@@ -4,6 +4,64 @@
 
 const STORAGE_KEY = "pah-crm-v1";
 
+const STAGE_MAP = {
+  New: "Lead",
+  Contacted: "Contact",
+  Qualified: "B2B registration pending",
+  Proposal: "B2B registration pending",
+  Negotiation: "B2B registration pending"
+};
+
+function migrateOpportunities(opportunities) {
+  const fromClub = opportunities
+    .filter((item) => item.stage === "Working with club")
+    .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0));
+  if (fromClub.length) {
+    const wonPositions = opportunities
+      .filter((item) => item.stage === "Won")
+      .map((item) => Number(item.position) || 0);
+    let next = wonPositions.length ? Math.max(...wonPositions) + 1 : 0;
+    fromClub.forEach((item) => {
+      item.stage = "Won";
+      item.position = next;
+      next += 1;
+    });
+  }
+
+  opportunities.forEach((item) => {
+    if (Object.prototype.hasOwnProperty.call(item, "value")) {
+      item._legacyValue = Number(item.value) || 0;
+      delete item.value;
+    }
+    if (STAGE_MAP[item.stage]) item.stage = STAGE_MAP[item.stage];
+    if (!CRM.STAGES.includes(item.stage)) item.stage = "Lead";
+    if (!CRM.CHANNELS.includes(item.channel)) item.channel = "";
+  });
+
+  const needsPosition = opportunities.some((item) => typeof item.position !== "number" || Number.isNaN(item.position));
+  if (needsPosition) {
+    CRM.STAGES.forEach((stage) => {
+      const column = opportunities
+        .filter((item) => item.stage === stage)
+        .sort((a, b) => {
+          const aPlaced = typeof a.position === "number" && !Number.isNaN(a.position);
+          const bPlaced = typeof b.position === "number" && !Number.isNaN(b.position);
+          if (aPlaced && bPlaced) return a.position - b.position;
+          if (aPlaced) return -1;
+          if (bPlaced) return 1;
+          return (b._legacyValue || 0) - (a._legacyValue || 0);
+        });
+      column.forEach((item, index) => {
+        item.position = index;
+      });
+    });
+  }
+
+  opportunities.forEach((item) => {
+    delete item._legacyValue;
+  });
+}
+
 function readState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -12,6 +70,7 @@ function readState() {
     if (!Array.isArray(parsed.companies) || !Array.isArray(parsed.opportunities) || !Array.isArray(parsed.tasks)) {
       return CRM.createSeed();
     }
+    migrateOpportunities(parsed.opportunities);
     return parsed;
   } catch (error) {
     return CRM.createSeed();
@@ -40,6 +99,32 @@ function copyList(list) {
   return list.map((item) => ({ ...item }));
 }
 
+function columnOrder(stage, exceptId) {
+  return state.opportunities
+    .filter((item) => item.stage === stage && item.id !== exceptId)
+    .sort((a, b) => a.position - b.position);
+}
+
+function renumber(list) {
+  list.forEach((item, index) => {
+    item.position = index;
+  });
+}
+
+function placeOpportunity(id, stage, index) {
+  if (!CRM.STAGES.includes(stage)) return;
+  const opportunity = state.opportunities.find((item) => item.id === id);
+  if (!opportunity) return;
+  const sourceStage = opportunity.stage;
+  const destination = columnOrder(stage, id);
+  const slot = Math.max(0, Math.min(index, destination.length));
+  opportunity.stage = stage;
+  destination.splice(slot, 0, opportunity);
+  renumber(destination);
+  if (sourceStage !== stage) renumber(columnOrder(sourceStage));
+  persist();
+}
+
 function companyFromInput(input) {
   return {
     id: input.id,
@@ -53,6 +138,39 @@ function companyFromInput(input) {
     website: text(input.website),
     notes: text(input.notes)
   };
+}
+
+/* Create the company in this same save, or reuse one with the same name. */
+function companyIdForOpportunity(input) {
+  if (!input.newCompany) return input.companyId;
+  const draft = companyFromInput({
+    id: "",
+    name: input.newCompany.name,
+    contactName: input.newCompany.contactName,
+    email: input.email,
+    phone: input.phone,
+    country: input.newCompany.country,
+    city: input.newCompany.city,
+    type: input.newCompany.type,
+    website: input.website,
+    notes: input.newCompany.notes
+  });
+  if (!draft.name) return "";
+  const existing = state.companies.find((item) => item.name.toLowerCase() === draft.name.toLowerCase());
+  if (existing) {
+    existing.contactName = draft.contactName;
+    existing.email = draft.email;
+    existing.phone = draft.phone;
+    existing.country = draft.country;
+    existing.city = draft.city;
+    existing.type = draft.type;
+    existing.website = draft.website;
+    existing.notes = draft.notes;
+    return existing.id;
+  }
+  draft.id = crypto.randomUUID();
+  state.companies.push(draft);
+  return draft.id;
 }
 
 CRM.store = {
@@ -100,27 +218,48 @@ CRM.store = {
 
   saveOpportunity(input) {
     const isNew = !input.id;
-    const opportunity = {
-      id: input.id || crypto.randomUUID(),
-      title: text(input.title),
-      companyId: input.companyId,
-      value: Math.max(0, Math.round(Number(input.value) || 0)),
-      stage: CRM.STAGES.includes(input.stage) ? input.stage : "New"
-    };
-    if (!opportunity.title) return;
-    if (!state.companies.some((item) => item.id === opportunity.companyId)) return;
-    const index = state.opportunities.findIndex((item) => item.id === opportunity.id);
-    if (index >= 0) state.opportunities[index] = opportunity;
-    else if (isNew) state.opportunities.push(opportunity);
-    else return;
-    persist();
+    const title = text(input.title);
+    const stage = CRM.STAGES.includes(input.stage) ? input.stage : "Lead";
+    const channel = CRM.CHANNELS.includes(input.channel) ? input.channel : "";
+    if (!title) return;
+    const companyId = companyIdForOpportunity(input);
+    if (!state.companies.some((item) => item.id === companyId)) return;
+    if ("email" in input || "phone" in input || "website" in input) {
+      const company = state.companies.find((item) => item.id === companyId);
+      company.email = text(input.email);
+      company.phone = text(input.phone);
+      company.website = text(input.website);
+    }
+    if (isNew) {
+      const opportunity = {
+        id: crypto.randomUUID(),
+        title,
+        companyId,
+        stage,
+        channel,
+        position: 0
+      };
+      state.opportunities.push(opportunity);
+      placeOpportunity(opportunity.id, stage, 0);
+      return;
+    }
+    const existing = state.opportunities.find((item) => item.id === input.id);
+    if (!existing) return;
+    existing.title = title;
+    existing.companyId = companyId;
+    existing.channel = channel;
+    if (existing.stage !== stage) placeOpportunity(existing.id, stage, 0);
+    else persist();
   },
 
-  setOpportunityStage(id, stage) {
-    if (!CRM.STAGES.includes(stage)) return;
+  placeOpportunity,
+
+  setOpportunityChannel(id, channel) {
     const opportunity = state.opportunities.find((item) => item.id === id);
-    if (!opportunity || opportunity.stage === stage) return;
-    opportunity.stage = stage;
+    if (!opportunity) return;
+    const next = CRM.CHANNELS.includes(channel) ? channel : "";
+    if (opportunity.channel === next) return;
+    opportunity.channel = next;
     persist();
   },
 
@@ -130,12 +269,65 @@ CRM.store = {
     if (!opportunity) return;
     const next = CRM.STAGES.indexOf(opportunity.stage) + direction;
     if (next < 0 || next >= CRM.STAGES.length) return;
-    CRM.store.setOpportunityStage(id, CRM.STAGES[next]);
+    placeOpportunity(id, CRM.STAGES[next], 0);
   },
 
   deleteOpportunity(id) {
     state.opportunities = state.opportunities.filter((item) => item.id !== id);
     persist();
+  },
+
+  importLeads(entries) {
+    let sent = 0;
+    let skipped = 0;
+    entries.forEach((entry) => {
+      const name = text(entry.name);
+      if (!name) {
+        skipped += 1;
+        return;
+      }
+      let company = state.companies.find((item) => item.name.toLowerCase() === name.toLowerCase());
+      if (!company) {
+        const typeName = text(entry.type).toLowerCase();
+        const type = CRM.TYPES.find((item) => item.toLowerCase() === typeName) || "Other";
+        company = {
+          id: crypto.randomUUID(),
+          name,
+          contactName: text(entry.contactName),
+          email: text(entry.email),
+          phone: text(entry.phone),
+          country: text(entry.country),
+          city: text(entry.city),
+          type,
+          website: text(entry.website),
+          notes: text(entry.notes)
+        };
+        state.companies.push(company);
+      }
+      const duplicate = state.opportunities.some((item) => (
+        item.stage === "Lead"
+        && item.companyId === company.id
+        && item.title.toLowerCase() === name.toLowerCase()
+      ));
+      if (duplicate) {
+        skipped += 1;
+        return;
+      }
+      const positions = state.opportunities
+        .filter((item) => item.stage === "Lead")
+        .map((item) => item.position);
+      state.opportunities.push({
+        id: crypto.randomUUID(),
+        title: name,
+        companyId: company.id,
+        stage: "Lead",
+        channel: "",
+        position: positions.length ? Math.max(...positions) + 1 : 0
+      });
+      sent += 1;
+    });
+    if (sent) persist();
+    return { sent, skipped };
   },
 
   listTasks() {
@@ -178,7 +370,6 @@ CRM.store = {
     return {
       totalCompanies: state.companies.length,
       activeOpportunities: active.length,
-      pipelineValue: active.reduce((sum, item) => sum + Number(item.value || 0), 0),
       wonOpportunities: state.opportunities.filter((item) => item.stage === "Won").length,
       upcomingTasks: state.tasks.filter(CRM.isUpcoming).length
     };
