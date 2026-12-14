@@ -15,6 +15,75 @@ CRM.CHANNELS = ["Call", "WhatsApp", "SMS", "Email", "Web form", "Instagram"];
 
 CRM.TYPES = ["Club", "Retailer", "Distributor", "Other"];
 
+const COMPANY_FIELDS = {
+  contact: "contactName",
+  "contact name": "contactName",
+  "contact person": "contactName",
+  person: "contactName",
+  contacto: "contactName",
+  "persona de contacto": "contactName",
+  "nombre de contacto": "contactName",
+  email: "email",
+  "e-mail": "email",
+  "email address": "email",
+  mail: "email",
+  "mail address": "email",
+  correo: "email",
+  "correo electronico": "email",
+  phone: "phone",
+  "phone number": "phone",
+  tel: "phone",
+  telephone: "phone",
+  telefono: "phone",
+  mobile: "phone",
+  movil: "phone",
+  celular: "phone",
+  country: "country",
+  pais: "country",
+  city: "city",
+  town: "city",
+  ciudad: "city",
+  localidad: "city",
+  website: "website",
+  "website link": "website",
+  "web site": "website",
+  web: "website",
+  url: "website",
+  link: "website",
+  enlace: "website",
+  "sitio web": "website",
+  "pagina web": "website",
+  type: "type",
+  "company type": "type",
+  tipo: "type",
+  "tipo de empresa": "type"
+};
+
+function plainLabel(label) {
+  return String(label ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[._]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+/* Column header or Notes label to a company field. Empty when it is not one of those fields. */
+CRM.companyField = function (label) {
+  const key = plainLabel(label);
+  if (!key) return "";
+  if (COMPANY_FIELDS[key]) return COMPANY_FIELDS[key];
+  if (/\b(e-?mail|correo|email)\b/.test(key)) return "email";
+  if (/\b(phone|telephone|telefono|movil|mobile|celular)\b/.test(key)) return "phone";
+  if (/\b(website|url|link|enlace)\b/.test(key) || key.includes("sitio web") || key.includes("pagina web") || key.includes("web site")) return "website";
+  if (/\b(country|pais)\b/.test(key)) return "country";
+  if (/\b(city|ciudad|town|localidad)\b/.test(key)) return "city";
+  if (/\b(contacto|contact)\b/.test(key)) return "contactName";
+  if (/\b(type|tipo)\b/.test(key)) return "type";
+  return "";
+};
+
 CRM.escape = function (value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -175,7 +244,6 @@ CRM.createSeed = function () {
       { id: "o2", title: "Winter apparel order", companyId: "c2", stage: "Won", channel: "Call", position: 1 },
       { id: "o3", title: "Member starter kits", companyId: "c4", stage: "Registered", channel: "Web form", position: 0 },
       { id: "o4", title: "Court lighting call", companyId: "c7", stage: "Contact", channel: "Call", position: 0 },
-      { id: "o5", title: "New club fit-out", companyId: "c6", stage: "Lead", channel: "", position: 0 },
       { id: "o6", title: "Indoor court package", companyId: "c5", stage: "Won", channel: "Email", position: 0 },
       { id: "o7", title: "Brochure partnership", companyId: "c8", stage: "Lost", channel: "SMS", position: 0 },
       { id: "o8", title: "West France wholesale", companyId: "c3", stage: "Contact", channel: "WhatsApp", position: 1 }
@@ -223,6 +291,7 @@ CRM.createSeed = function () {
         dueDate: CRM.shiftDate(6),
         completed: false
       }
-    ]
+    ],
+    leadColumnCleared: true
   };
 };

@@ -62,6 +62,57 @@ function migrateOpportunities(opportunities) {
   });
 }
 
+const EMAIL_VALUE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const WEB_VALUE = /^(https?:\/\/|www\.)\S+$/i;
+
+function looksLikePhone(value) {
+  const digits = value.replace(/\D/g, "");
+  return digits.length >= 8 && digits.length <= 15 && /^\+?[\d][\d\s()./-]*$/.test(value);
+}
+
+function valueField(value) {
+  if (EMAIL_VALUE.test(value)) return "email";
+  if (WEB_VALUE.test(value)) return "website";
+  if (looksLikePhone(value)) return "phone";
+  return "";
+}
+
+function assignField(company, field, value) {
+  if (field === "type") {
+    const match = CRM.TYPES.find((item) => item.toLowerCase() === value.toLowerCase());
+    if (match && (!company.type || company.type === "Other")) {
+      company.type = match;
+      return true;
+    }
+    return false;
+  }
+  if (!text(company[field])) {
+    company[field] = value;
+    return true;
+  }
+  return false;
+}
+
+/* Move "Email address: …" lines, and a line that is only an email, link, or phone, into empty columns. */
+function liftCompanyFields(company) {
+  const lines = String(company.notes ?? "").split(/\r?\n/);
+  const kept = [];
+  lines.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      kept.push(line);
+      return;
+    }
+    const labeled = trimmed.match(/^([^:]+):\s*(.+)$/);
+    const label = labeled ? labeled[1].trim() : "";
+    const value = labeled ? labeled[2].trim() : trimmed;
+    const field = (label && CRM.companyField(label)) || valueField(value);
+    if (field && assignField(company, field, value)) return;
+    kept.push(line);
+  });
+  company.notes = kept.join("\n").trim();
+}
+
 function readState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -71,6 +122,11 @@ function readState() {
       return CRM.createSeed();
     }
     migrateOpportunities(parsed.opportunities);
+    if (!parsed.leadColumnCleared) {
+      parsed.opportunities = parsed.opportunities.filter((item) => item.stage !== "Lead");
+      parsed.leadColumnCleared = true;
+    }
+    parsed.companies.forEach(liftCompanyFields);
     return parsed;
   } catch (error) {
     return CRM.createSeed();
@@ -126,7 +182,7 @@ function placeOpportunity(id, stage, index) {
 }
 
 function companyFromInput(input) {
-  return {
+  const company = {
     id: input.id,
     name: text(input.name),
     contactName: text(input.contactName),
@@ -138,6 +194,8 @@ function companyFromInput(input) {
     website: text(input.website),
     notes: text(input.notes)
   };
+  liftCompanyFields(company);
+  return company;
 }
 
 /* Create the company in this same save, or reuse one with the same name. */
@@ -277,7 +335,7 @@ CRM.store = {
     persist();
   },
 
-  importLeads(entries) {
+  importCompanies(entries) {
     let sent = 0;
     let skipped = 0;
     entries.forEach((entry) => {
@@ -286,44 +344,27 @@ CRM.store = {
         skipped += 1;
         return;
       }
-      let company = state.companies.find((item) => item.name.toLowerCase() === name.toLowerCase());
-      if (!company) {
-        const typeName = text(entry.type).toLowerCase();
-        const type = CRM.TYPES.find((item) => item.toLowerCase() === typeName) || "Other";
-        company = {
-          id: crypto.randomUUID(),
-          name,
-          contactName: text(entry.contactName),
-          email: text(entry.email),
-          phone: text(entry.phone),
-          country: text(entry.country),
-          city: text(entry.city),
-          type,
-          website: text(entry.website),
-          notes: text(entry.notes)
-        };
-        state.companies.push(company);
-      }
-      const duplicate = state.opportunities.some((item) => (
-        item.stage === "Lead"
-        && item.companyId === company.id
-        && item.title.toLowerCase() === name.toLowerCase()
-      ));
-      if (duplicate) {
+      const existing = state.companies.some((item) => item.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
         skipped += 1;
         return;
       }
-      const positions = state.opportunities
-        .filter((item) => item.stage === "Lead")
-        .map((item) => item.position);
-      state.opportunities.push({
+      const typeName = text(entry.type).toLowerCase();
+      const type = CRM.TYPES.find((item) => item.toLowerCase() === typeName) || "Other";
+      const company = {
         id: crypto.randomUUID(),
-        title: name,
-        companyId: company.id,
-        stage: "Lead",
-        channel: "",
-        position: positions.length ? Math.max(...positions) + 1 : 0
-      });
+        name,
+        contactName: text(entry.contactName),
+        email: text(entry.email),
+        phone: text(entry.phone),
+        country: text(entry.country),
+        city: text(entry.city),
+        type,
+        website: text(entry.website),
+        notes: text(entry.notes)
+      };
+      liftCompanyFields(company);
+      state.companies.push(company);
       sent += 1;
     });
     if (sent) persist();

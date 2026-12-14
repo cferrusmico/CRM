@@ -272,6 +272,36 @@ a {
   min-width: 180px;
 }
 
+.column-filters th {
+  padding-top: 0;
+  font-weight: 400;
+}
+
+.column-filters input,
+.column-filters select,
+td[data-field] input,
+td[data-field] select,
+td[data-field] textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+}
+
+td[data-field] {
+  cursor: text;
+}
+
+td[data-field] textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
 .count {
   margin: 0 0 10px;
   color: var(--muted);
@@ -389,6 +419,11 @@ td:first-child {
 .pill[data-type="Other"] {
   background: #e8f8ef;
   color: var(--ok);
+}
+
+.pill[data-pipeline="out"] {
+  background: var(--bg);
+  color: var(--muted);
 }
 
 .table-btn {

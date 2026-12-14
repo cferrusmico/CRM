@@ -106,10 +106,12 @@ Four figures, all derived from the records above:
 
 ### Companies
 
-- Table of the company fields.
+- Table of the company fields, plus a Pipeline column. In pipeline means the company has at least one opportunity. Not in pipeline means it has none.
 - Search across name, contact name, email, and city.
-- Filters for country and company type.
+- A filter on every column. Text columns match what you type. Type and Pipeline are lists.
+- Click a cell to change that value. Enter or leaving the cell saves it. Escape restores the previous value. The Pipeline cell is not edited.
 - Add, edit, and delete. Delete asks for confirmation.
+- Add to pipeline creates a Lead titled with the company name. The button is hidden once the company has a deal.
 
 ### Pipeline
 
@@ -121,13 +123,13 @@ A list showing description, related company, due date, and completion. The opera
 
 ### Import
 
-The operator chooses a CSV, Excel, or PDF file. The screen shows that file as a table: the first row is the column names, and each following row is one client. Nothing is saved until the operator presses **Send to Leads**.
+The operator chooses a CSV, Excel, or PDF file. The sheet stays on the Import page as a table: the first row is the column names, and each following row is one client. Nothing is saved, and the Companies page does not open, until the operator presses **Send to Companies**. After that the Import page stays open and reports how many companies were added.
 
-Checked rows become companies and opportunities in the Lead column, at the bottom, in file order. A column named company, club, client, or name is used as the company name. Contact, email, phone, country, city, website, and type fill those fields when the header matches. Every other column is kept in the company notes.
+Checked rows become companies. They do not become pipeline cards. A column named company, club, client, or name is used as the company name. Contact, email, phone, country, city, website, and type fill those fields when the header matches, including common variants such as email address, correo, phone number, teléfono, website link, and sitio web. Every other column is kept in the company notes. A Notes line with that same label, or a line that is only an email, a web address, or a phone number, is moved into the matching column when that column is empty. A sentence stays in Notes. A column that already has a value is not replaced.
 
 A CSV is read by the app. Commas and semicolons both work, so an Excel “Save As CSV” file from a European computer works. A real `.xlsx` or `.xls` file is read by a local copy of SheetJS. A PDF is read by a local copy of PDF.js, and only when the page contains real text laid out in columns. A scanned PDF has no text to read, and the screen says so. The PDF reader needs the page to be opened from a local server, not as a `file://` page.
 
-Sending the same client again does not create a second Lead card for that company. The file itself is not stored.
+Sending the same client again does not create a second company. The file itself is not stored.
 
 This is not the later import from an external European business database. That import stays out of scope.
 

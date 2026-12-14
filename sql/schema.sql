@@ -175,7 +175,6 @@ insert into opportunities (id, title, company_id, channel, stage, position) valu
   ('o2', 'Winter apparel order', 'c2', 'Call', 'Won', 1),
   ('o3', 'Member starter kits', 'c4', 'Web form', 'Registered', 0),
   ('o4', 'Court lighting call', 'c7', 'Call', 'Contact', 0),
-  ('o5', 'New club fit-out', 'c6', '', 'Lead', 0),
   ('o6', 'Indoor court package', 'c5', 'Email', 'Won', 0),
   ('o7', 'Brochure partnership', 'c8', 'SMS', 'Lost', 0),
   ('o8', 'West France wholesale', 'c3', 'WhatsApp', 'Contact', 1);

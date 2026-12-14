@@ -1,39 +1,13 @@
-/* Import screen. A file becomes a table here. Send to Leads is the only write. */
+/* Import screen. A file becomes a table here. Send to Companies is the only write. */
 
 CRM.views = CRM.views || {};
-
-const FIELD_HEADERS = {
-  contact: "contactName",
-  "contact name": "contactName",
-  person: "contactName",
-  "contact person": "contactName",
-  email: "email",
-  "e-mail": "email",
-  mail: "email",
-  phone: "phone",
-  tel: "phone",
-  telephone: "phone",
-  mobile: "phone",
-  country: "country",
-  city: "city",
-  town: "city",
-  website: "website",
-  web: "website",
-  url: "website",
-  type: "type",
-  "company type": "type"
-};
 
 let preview = null;
 let nameColumn = 0;
 let status = "";
 let error = "";
 
-function headerKey(header) {
-  return String(header || "").trim().toLowerCase();
-}
-
-function leadEntries() {
+function companyEntries() {
   return preview.rows.filter((row) => row.checked).map((row) => {
     const entry = {
       name: row.cells[nameColumn] || "",
@@ -51,7 +25,7 @@ function leadEntries() {
       if (index === nameColumn) return;
       const value = row.cells[index] || "";
       if (!value) return;
-      const field = FIELD_HEADERS[headerKey(header)];
+      const field = CRM.companyField(header);
       if (field === "type") {
         const match = CRM.TYPES.find((item) => item.toLowerCase() === value.toLowerCase());
         if (match) entry.type = match;
@@ -67,7 +41,7 @@ function leadEntries() {
 }
 
 function resultMessage(result) {
-  const sent = result.sent === 1 ? "Sent 1 lead." : `Sent ${result.sent} leads.`;
+  const sent = result.sent === 1 ? "Added 1 company." : `Added ${result.sent} companies.`;
   const skipped = result.skipped === 1 ? "1 row was skipped." : `${result.skipped} rows were skipped.`;
   return `${sent} ${skipped}`;
 }
@@ -86,7 +60,7 @@ CRM.views.import = {
           <label>Company name column
             <select data-name>${nameOptions}</select>
           </label>
-          <button type="button" class="primary" data-send${checkedCount ? "" : " disabled"}>Send to Leads</button>
+          <button type="button" class="primary" data-send${checkedCount ? "" : " disabled"}>Send to Companies</button>
         </div>
         <p class="count">${preview.rows.length} clients in ${CRM.escape(preview.fileName)}</p>
         <div class="table-wrap">
@@ -114,7 +88,7 @@ CRM.views.import = {
       <header class="page-header">
         <div>
           <h1>Import</h1>
-          <p class="lede">Choose a CSV, Excel, or PDF file. Each row should be one client. Nothing is added to the pipeline until you send it to Leads. A PDF works only when the file contains real text in a table. A scanned page cannot be read.</p>
+          <p class="lede">Choose a CSV, Excel, or PDF file. Each row should be one client. Nothing is saved until you send the checked rows to Companies. A PDF works only when the file contains real text in a table. A scanned page cannot be read.</p>
         </div>
         <button type="button" class="primary" data-import>Import file</button>
         <input type="file" data-file accept=".csv,.xlsx,.xls,.pdf,text/csv,application/pdf" hidden>
@@ -167,7 +141,7 @@ CRM.views.import = {
       });
     });
     root.querySelector("[data-send]").addEventListener("click", () => {
-      const result = CRM.store.importLeads(leadEntries());
+      const result = CRM.store.importCompanies(companyEntries());
       status = resultMessage(result);
       error = "";
       CRM.views.import.render(root);
