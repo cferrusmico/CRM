@@ -6,10 +6,10 @@ CRM.views.dashboard = {
   render(root) {
     const metrics = CRM.store.metrics();
     const cards = [
-      ["Total clients", metrics.totalCompanies, "companies"],
-      ["Active opportunities", metrics.activeOpportunities, "pipeline"],
-      ["Won opportunities", metrics.wonOpportunities, "pipeline"],
-      ["Upcoming tasks", metrics.upcomingTasks, "calendar"]
+      ["Total clients", metrics.totalCompanies, "companies", "green"],
+      ["Active opportunities", metrics.activeOpportunities, "pipeline", "blue"],
+      ["Won opportunities", metrics.wonOpportunities, "pipeline", "purple"],
+      ["Upcoming tasks", metrics.upcomingTasks, "calendar", "orange"]
     ];
 
     root.innerHTML = `
@@ -20,8 +20,8 @@ CRM.views.dashboard = {
         </div>
       </header>
       <section class="kpis">
-        ${cards.map(([label, value, view]) => `
-          <button type="button" class="kpi" data-view="${view}">
+        ${cards.map(([label, value, view, tone]) => `
+          <button type="button" class="kpi" data-view="${view}" data-tone="${tone}">
             <span class="kpi-label">${label}</span>
             <strong class="kpi-value">${value}</strong>
           </button>

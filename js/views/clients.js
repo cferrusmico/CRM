@@ -56,7 +56,7 @@ function fillRows(root) {
       : `<span class="pill" data-pipeline="out">Not in pipeline</span>`;
     const sendButton = onPipeline
       ? ""
-      : `<button type="button" class="table-btn" data-action="pipeline">Add to pipeline</button>`;
+      : `<button type="button" class="primary" data-action="pipeline">Add to pipeline</button>`;
     return `
     <tr data-id="${CRM.escape(company.id)}">
       <td data-field="name">${CRM.display(company.name)}</td>
