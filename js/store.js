@@ -113,6 +113,19 @@ function liftCompanyFields(company) {
   company.notes = kept.join("\n").trim();
 }
 
+function migrateTasks(tasks) {
+  tasks.forEach((item) => {
+    if (!CRM.EVENT_TYPES.includes(item.kind)) item.kind = "Task";
+    const date = String(item.dueDate || item.start || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(item.start || "") && date) item.start = `${date}T09:00`;
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(item.end || "") && date) item.end = `${date}T10:00`;
+    if (typeof item.notes !== "string") item.notes = "";
+    if (item.kind !== "Task") item.completed = false;
+    else item.completed = Boolean(item.completed);
+    delete item.dueDate;
+  });
+}
+
 function readState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -127,6 +140,7 @@ function readState() {
       parsed.leadColumnCleared = true;
     }
     parsed.companies.forEach(liftCompanyFields);
+    migrateTasks(parsed.tasks);
     return parsed;
   } catch (error) {
     return CRM.createSeed();
@@ -377,16 +391,22 @@ CRM.store = {
 
   saveTask(input) {
     const isNew = !input.id;
+    const kind = CRM.EVENT_TYPES.includes(input.kind) ? input.kind : "";
     const task = {
       id: input.id || crypto.randomUUID(),
       description: text(input.description),
-      companyId: input.companyId,
-      dueDate: input.dueDate,
-      completed: Boolean(input.completed)
+      companyId: text(input.companyId),
+      kind,
+      start: text(input.start),
+      end: text(input.end),
+      notes: text(input.notes),
+      completed: kind === "Task" && Boolean(input.completed)
     };
-    if (!task.description) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate || "")) return;
-    if (!state.companies.some((item) => item.id === task.companyId)) return;
+    const timed = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
+    if (!task.description || !kind) return;
+    if (!timed.test(task.start) || !timed.test(task.end)) return;
+    if (task.start.slice(0, 10) !== task.end.slice(0, 10) || task.end <= task.start) return;
+    if (task.companyId && !state.companies.some((item) => item.id === task.companyId)) return;
     const index = state.tasks.findIndex((item) => item.id === task.id);
     if (index >= 0) state.tasks[index] = task;
     else if (isNew) state.tasks.push(task);

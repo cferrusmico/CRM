@@ -12,7 +12,7 @@ function companyOptions(selectedId) {
     <option value="${CRM.escape(company.id)}"${company.id === selectedId ? " selected" : ""}>${CRM.escape(company.name)}</option>
   `).join("");
   const newSelected = selectedId === NEW_COMPANY ? " selected" : "";
-  return `<option value="">Select a company</option><option value="${NEW_COMPANY}"${newSelected}>New company</option>${options}`;
+  return `<option value="">Select a client</option><option value="${NEW_COMPANY}"${newSelected}>New client</option>${options}`;
 }
 
 function typeOptions(selected) {
@@ -66,7 +66,7 @@ CRM.views.pipeline = {
       const body = cards.length
         ? cards.map((card) => {
           const company = companyOf(card.companyId);
-          const name = company ? company.name : "Unknown company";
+          const name = company ? company.name : "Unknown client";
           return `
             <article class="card" draggable="true" data-id="${CRM.escape(card.id)}">
               <div class="card-menu">
@@ -116,11 +116,11 @@ CRM.views.pipeline = {
             <label class="span-2">Title
               <input name="title" required>
             </label>
-            <label class="span-2">Company
+            <label class="span-2">Client
               <select name="companyId" required>${companyOptions("")}</select>
             </label>
             <div class="form-grid span-2" data-new-company hidden>
-              <label class="span-2">Company name
+              <label class="span-2">Client's name
                 <input name="companyName">
               </label>
               <label>Contact name
@@ -132,7 +132,7 @@ CRM.views.pipeline = {
               <label>City
                 <input name="city">
               </label>
-              <label>Company type
+              <label>Client type
                 <select name="companyType">${typeOptions("")}</select>
               </label>
               <label class="span-2">Notes

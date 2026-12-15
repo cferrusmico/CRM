@@ -40,12 +40,12 @@ function fillRows(root) {
   const rows = all.filter((company) => matches(company, inPipeline.has(company.id)));
   const count = root.querySelector(".count");
   count.textContent = rows.length === all.length
-    ? `${all.length} companies`
-    : `${rows.length} of ${all.length} companies`;
+    ? `${all.length} clients`
+    : `${rows.length} of ${all.length} clients`;
 
   const tbody = root.querySelector("tbody");
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td class="empty" colspan="11">No companies match this search.</td></tr>`;
+    tbody.innerHTML = `<tr><td class="empty" colspan="11">No clients match this search.</td></tr>`;
     return;
   }
 
@@ -84,7 +84,7 @@ function openForm(root, company) {
   const form = dialog.querySelector("form");
   form.reset();
   form.dataset.id = company ? company.id : "";
-  dialog.querySelector("h2").textContent = company ? "Edit company" : "Add company";
+  dialog.querySelector("h2").textContent = company ? "Edit client" : "Add client";
   form.elements.name.value = company ? company.name : "";
   form.elements.contactName.value = company ? company.contactName : "";
   form.elements.email.value = company ? company.email : "";
@@ -103,7 +103,7 @@ function removeCompany(id) {
   const usage = CRM.store.companyUsage(id);
   const related = usage.opportunities + usage.tasks;
   const message = related
-    ? `Delete ${company.name}? This also deletes ${usage.opportunities} ${usage.opportunities === 1 ? "opportunity" : "opportunities"} and ${usage.tasks} ${usage.tasks === 1 ? "task" : "tasks"}.`
+    ? `Delete ${company.name}? This also deletes ${usage.opportunities} ${usage.opportunities === 1 ? "opportunity" : "opportunities"} and ${usage.tasks} ${usage.tasks === 1 ? "calendar entry" : "calendar entries"}.`
     : `Delete ${company.name}?`;
   if (!window.confirm(message)) return;
   CRM.store.deleteCompany(id);
@@ -119,20 +119,20 @@ CRM.views.companies = {
     root.innerHTML = `
       <header class="page-header">
         <div>
-          <h1>Companies</h1>
-          <p class="lede">Filter each column, or click a cell to change it. Add a company to the pipeline when you are ready to work the deal.</p>
+          <h1>Clients</h1>
+          <p class="lede">Filter each column, or click a cell to change it. Add a client to the pipeline when you are ready to work the deal.</p>
         </div>
-        <button type="button" class="primary" data-add>Add company</button>
+        <button type="button" class="primary" data-add>Add client</button>
       </header>
       <div class="toolbar">
-        <input type="search" data-search placeholder="Search name, contact, email, or city" aria-label="Search companies">
+        <input type="search" data-search placeholder="Search name, contact, email, or city" aria-label="Search clients">
       </div>
       <p class="count"></p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Company</th>
+              <th>Client</th>
               <th>Contact</th>
               <th>Email</th>
               <th>Phone</th>
@@ -145,7 +145,7 @@ CRM.views.companies = {
               <th></th>
             </tr>
             <tr class="column-filters">
-              ${textFilter("name", "company")}
+              ${textFilter("name", "client")}
               ${textFilter("contactName", "contact")}
               ${textFilter("email", "email")}
               ${textFilter("phone", "phone")}
@@ -174,9 +174,9 @@ CRM.views.companies = {
       </div>
       <dialog aria-labelledby="company-dialog-title">
         <form class="dialog-form">
-          <h2 id="company-dialog-title">Add company</h2>
+          <h2 id="company-dialog-title">Add client</h2>
           <div class="form-grid">
-            <label class="span-2">Company name
+            <label class="span-2">Client's name
               <input name="name" required>
             </label>
             <label>Contact name
@@ -194,7 +194,7 @@ CRM.views.companies = {
             <label>City
               <input name="city">
             </label>
-            <label>Company type
+            <label>Client type
               <select name="type">${typeOptions}</select>
             </label>
             <label class="span-2">Website

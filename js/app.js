@@ -2,9 +2,9 @@
 
 const VIEW_TITLES = {
   dashboard: "Dashboard",
-  companies: "Companies",
+  companies: "Clients",
   pipeline: "Pipeline",
-  tasks: "Tasks",
+  calendar: "Calendar",
   import: "Import"
 };
 
@@ -28,7 +28,7 @@ document.querySelectorAll(".nav-btn").forEach((button) => {
 });
 
 document.querySelector("[data-restore]").addEventListener("click", () => {
-  const ok = window.confirm("Replace your changes with the sample companies, opportunities, and tasks?");
+  const ok = window.confirm("Replace your changes with the sample clients, opportunities, and tasks?");
   if (!ok) return;
   CRM.store.restoreSample();
 });

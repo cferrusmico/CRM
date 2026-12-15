@@ -1,4 +1,4 @@
-/* Import screen. A file becomes a table here. Send to Companies is the only write. */
+/* Import screen. A file becomes a table here. Send to Clients is the only write. */
 
 CRM.views = CRM.views || {};
 
@@ -41,7 +41,7 @@ function companyEntries() {
 }
 
 function resultMessage(result) {
-  const sent = result.sent === 1 ? "Added 1 company." : `Added ${result.sent} companies.`;
+  const sent = result.sent === 1 ? "Added 1 client." : `Added ${result.sent} clients.`;
   const skipped = result.skipped === 1 ? "1 row was skipped." : `${result.skipped} rows were skipped.`;
   return `${sent} ${skipped}`;
 }
@@ -57,10 +57,10 @@ CRM.views.import = {
     const table = preview
       ? `
         <div class="toolbar import-toolbar">
-          <label>Company name column
+          <label>Client's name column
             <select data-name>${nameOptions}</select>
           </label>
-          <button type="button" class="primary" data-send${checkedCount ? "" : " disabled"}>Send to Companies</button>
+          <button type="button" class="primary" data-send${checkedCount ? "" : " disabled"}>Send to Clients</button>
         </div>
         <p class="count">${preview.rows.length} clients in ${CRM.escape(preview.fileName)}</p>
         <div class="table-wrap">
@@ -88,7 +88,7 @@ CRM.views.import = {
       <header class="page-header">
         <div>
           <h1>Import</h1>
-          <p class="lede">Choose a CSV, Excel, or PDF file. Each row should be one client. Nothing is saved until you send the checked rows to Companies. A PDF works only when the file contains real text in a table. A scanned page cannot be read.</p>
+          <p class="lede">Choose a CSV, Excel, or PDF file. Each row should be one client. Nothing is saved until you send the checked rows to Clients. A PDF works only when the file contains real text in a table. A scanned page cannot be read.</p>
         </div>
         <button type="button" class="primary" data-import>Import file</button>
         <input type="file" data-file accept=".csv,.xlsx,.xls,.pdf,text/csv,application/pdf" hidden>

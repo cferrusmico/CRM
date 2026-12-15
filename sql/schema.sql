@@ -52,23 +52,29 @@ create table opportunities (
 create table tasks (
   id text primary key,
   description text not null,
-  company_id text not null references companies (id) on delete cascade,
-  due_date date not null,
+  company_id text references companies (id) on delete cascade,
+  kind text not null,
+  starts_at timestamp not null,
+  ends_at timestamp not null,
+  notes text not null default '',
   completed boolean not null default false,
-  constraint tasks_description_not_blank check (length(trim(description)) > 0)
+  constraint tasks_description_not_blank check (length(trim(description)) > 0),
+  constraint tasks_kind_known check (kind in ('Meeting', 'Call', 'Task')),
+  constraint tasks_same_day check ((starts_at)::date = (ends_at)::date),
+  constraint tasks_end_after_start check (ends_at > starts_at)
 );
 
 create index opportunities_company_id_idx on opportunities (company_id);
 create index opportunities_stage_position_idx on opportunities (stage, position);
 create index tasks_company_id_idx on tasks (company_id);
-create index tasks_due_date_idx on tasks (due_date);
+create index tasks_starts_at_idx on tasks (starts_at);
 
 alter table companies enable row level security;
 alter table opportunities enable row level security;
 alter table tasks enable row level security;
 
 -- Fictional sample, the same records as js/data.js.
--- Task dates use the same offsets as that file: today +2, +1, -5, +12, -2, and +6.
+-- Calendar entries use the same day offsets as that file: today +2, +1, -5, +12, -2, and +6, from 09:00 to 10:00.
 
 insert into companies (
   id, name, contact_name, email, phone, country, city, type, website, notes
@@ -179,10 +185,10 @@ insert into opportunities (id, title, company_id, channel, stage, position) valu
   ('o7', 'Brochure partnership', 'c8', 'SMS', 'Lost', 0),
   ('o8', 'West France wholesale', 'c3', 'WhatsApp', 'Contact', 1);
 
-insert into tasks (id, description, company_id, due_date, completed) values
-  ('t1', 'Send the lighting proposal to Maria', 'c1', current_date + 2, false),
-  ('t2', 'Confirm the apparel quantities with Erik', 'c2', current_date + 1, false),
-  ('t3', 'Follow up with Luca on the starter kits', 'c4', current_date - 5, false),
-  ('t4', 'Prepare the Alpine fit-out outline', 'c6', current_date + 12, false),
-  ('t5', 'Intro email to Rhine Court', 'c5', current_date - 2, true),
-  ('t6', 'Book a visit in Lisbon', 'c7', current_date + 6, false);
+insert into tasks (id, description, company_id, kind, starts_at, ends_at, notes, completed) values
+  ('t1', 'Send the lighting proposal to Maria', 'c1', 'Task', (current_date + 2) + time '09:00', (current_date + 2) + time '10:00', '', false),
+  ('t2', 'Confirm the apparel quantities with Erik', 'c2', 'Task', (current_date + 1) + time '09:00', (current_date + 1) + time '10:00', '', false),
+  ('t3', 'Follow up with Luca on the starter kits', 'c4', 'Task', (current_date - 5) + time '09:00', (current_date - 5) + time '10:00', '', false),
+  ('t4', 'Prepare the Alpine fit-out outline', 'c6', 'Task', (current_date + 12) + time '09:00', (current_date + 12) + time '10:00', '', false),
+  ('t5', 'Intro email to Rhine Court', 'c5', 'Task', (current_date - 2) + time '09:00', (current_date - 2) + time '10:00', '', true),
+  ('t6', 'Book a visit in Lisbon', 'c7', 'Task', (current_date + 6) + time '09:00', (current_date + 6) + time '10:00', '', false);

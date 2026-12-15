@@ -15,6 +15,8 @@ CRM.CHANNELS = ["Call", "WhatsApp", "SMS", "Email", "Web form", "Instagram"];
 
 CRM.TYPES = ["Club", "Retailer", "Distributor", "Other"];
 
+CRM.EVENT_TYPES = ["Meeting", "Call", "Task"];
+
 const COMPANY_FIELDS = {
   contact: "contactName",
   "contact name": "contactName",
@@ -127,17 +129,29 @@ CRM.isOpenStage = function (stage) {
   return stage !== "Won" && stage !== "Lost";
 };
 
-/* Today plus the next six days is a seven-day window. */
-CRM.isUpcoming = function (task) {
-  if (!task || task.completed) return false;
-  const start = CRM.today();
-  const end = CRM.shiftDate(6);
-  return task.dueDate >= start && task.dueDate <= end;
+CRM.eventDate = function (task) {
+  return String((task && (task.start || task.dueDate)) || "").slice(0, 10);
 };
 
-CRM.isOverdue = function (task) {
-  return Boolean(task) && !task.completed && task.dueDate < CRM.today();
+/* Incomplete tasks from today through the next six days. Meetings and calls are not counted. */
+CRM.isUpcoming = function (task) {
+  if (!task || task.completed || task.kind !== "Task") return false;
+  const date = CRM.eventDate(task);
+  return date >= CRM.today() && date <= CRM.shiftDate(6);
 };
+
+function timedTask(id, description, companyId, date, completed) {
+  return {
+    id,
+    description,
+    companyId,
+    kind: "Task",
+    start: `${date}T09:00`,
+    end: `${date}T10:00`,
+    notes: "",
+    completed
+  };
+}
 
 CRM.createSeed = function () {
   return {
@@ -249,48 +263,12 @@ CRM.createSeed = function () {
       { id: "o8", title: "West France wholesale", companyId: "c3", stage: "Contact", channel: "WhatsApp", position: 1 }
     ],
     tasks: [
-      {
-        id: "t1",
-        description: "Send the lighting proposal to Maria",
-        companyId: "c1",
-        dueDate: CRM.shiftDate(2),
-        completed: false
-      },
-      {
-        id: "t2",
-        description: "Confirm the apparel quantities with Erik",
-        companyId: "c2",
-        dueDate: CRM.shiftDate(1),
-        completed: false
-      },
-      {
-        id: "t3",
-        description: "Follow up with Luca on the starter kits",
-        companyId: "c4",
-        dueDate: CRM.shiftDate(-5),
-        completed: false
-      },
-      {
-        id: "t4",
-        description: "Prepare the Alpine fit-out outline",
-        companyId: "c6",
-        dueDate: CRM.shiftDate(12),
-        completed: false
-      },
-      {
-        id: "t5",
-        description: "Intro email to Rhine Court",
-        companyId: "c5",
-        dueDate: CRM.shiftDate(-2),
-        completed: true
-      },
-      {
-        id: "t6",
-        description: "Book a visit in Lisbon",
-        companyId: "c7",
-        dueDate: CRM.shiftDate(6),
-        completed: false
-      }
+      timedTask("t1", "Send the lighting proposal to Maria", "c1", CRM.shiftDate(2), false),
+      timedTask("t2", "Confirm the apparel quantities with Erik", "c2", CRM.shiftDate(1), false),
+      timedTask("t3", "Follow up with Luca on the starter kits", "c4", CRM.shiftDate(-5), false),
+      timedTask("t4", "Prepare the Alpine fit-out outline", "c6", CRM.shiftDate(12), false),
+      timedTask("t5", "Intro email to Rhine Court", "c5", CRM.shiftDate(-2), true),
+      timedTask("t6", "Book a visit in Lisbon", "c7", CRM.shiftDate(6), false)
     ],
     leadColumnCleared: true
   };

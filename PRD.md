@@ -19,7 +19,7 @@ The operator can:
 - Read dashboard totals calculated from the current records.
 - Add, edit, delete, search, and filter companies.
 - Move an opportunity between stages and reorder it inside a column.
-- Add tasks linked to a company, and mark them complete.
+- Add meetings, calls, and tasks on a calendar, and mark a task done.
 
 ## Technology
 
@@ -40,22 +40,22 @@ Not used at this stage: React, TypeScript, CSS frameworks, router libraries, and
 
 ## Records
 
-### Company
+### Client
 
 | Field | Notes |
 | --- | --- |
 | id | Stable identifier |
-| name | Company name |
-| contact name | Person at the company |
+| name | Client's name |
+| contact name | Person at the client |
 | email | |
 | phone | |
 | country | |
 | city | |
-| company type | Club, Retailer, Distributor, or Other |
+| client type | Club, Retailer, Distributor, or Other |
 | website | |
 | notes | Free text |
 
-Company types match the future padel database (clubs, retailers, distributors) plus Other for anything else. Choosing them now avoids a rename later.
+Client types match the future padel database (clubs, retailers, distributors) plus Other for anything else. Choosing them now avoids a rename later.
 
 ### Opportunity
 
@@ -65,7 +65,7 @@ The pipeline and the dashboard need this record, even though the original field 
 | --- | --- |
 | id | Stable identifier |
 | title | Short name of the deal |
-| company | Relation to one company |
+| client | Relation to one client |
 | channel | How the operator contacted them: Call, WhatsApp, SMS, Email, Web form, or Instagram. Empty until chosen |
 | stage | One of the pipeline stages below |
 | position | Order inside the stage. 0 is the top of the column |
@@ -81,17 +81,22 @@ Stages, in order:
 
 An opportunity is **active** when its stage is neither Won nor Lost. **Won opportunities** is the count of records in Won.
 
-### Task
+### Calendar entry
+
+Stored in the tasks list. A meeting, call, or task.
 
 | Field | Notes |
 | --- | --- |
 | id | Stable identifier |
-| description | What to do |
-| company | Relation to one company |
-| due date | Calendar date |
-| completed | Yes or no |
+| description | What it is |
+| client | Optional relation to one client |
+| type | Meeting, Call, or Task |
+| start | Date and time |
+| end | Later the same day |
+| notes | Free text |
+| completed | Yes or no, for a task |
 
-An **upcoming** task is incomplete and due within the next 7 days, including today. A task due before today and still incomplete is **overdue**.
+An **upcoming** task is an incomplete task from today through the next six days. Meetings and calls are not counted. An older saved task that only has a due date becomes a task from 09:00 to 10:00 on that date.
 
 ## Screens
 
@@ -99,37 +104,37 @@ An **upcoming** task is incomplete and due within the next 7 days, including tod
 
 Four figures, all derived from the records above:
 
-- Total companies
+- Total clients
 - Active opportunities
 - Won opportunities
 - Upcoming tasks
 
-### Companies
+### Clients
 
-- Table of the company fields, plus a Pipeline column. In pipeline means the company has at least one opportunity. Not in pipeline means it has none.
+- Table of the client fields, plus a Pipeline column. In pipeline means the client has at least one opportunity. Not in pipeline means it has none.
 - Search across name, contact name, email, and city.
 - A filter on every column. Text columns match what you type. Type and Pipeline are lists.
 - Click a cell to change that value. Enter or leaving the cell saves it. Escape restores the previous value. The Pipeline cell is not edited.
 - Add, edit, and delete. Delete asks for confirmation.
-- Add to pipeline creates a Lead titled with the company name. The button is hidden once the company has a deal.
+- Add to pipeline creates a Lead titled with the client's name. The button is hidden once the client has a deal.
 
 ### Pipeline
 
-A Kanban board with one column per stage. Each card shows the title, the company name, the company's email and phone, and a tag for how the operator contacted them. A three-dot menu in the corner offers Edit and Delete. The edit window holds the title, company, stage, email, phone, link, and contact channel, in that order, plus Delete. Choosing New company in that list shows the company name, contact name, country, city, type, and notes, and saving creates the company with the deal. A company with the same name is reused. The website is only in that window. Email, phone, and link are saved on the company. Dragging a card chooses the column and the slot inside it, including a higher or lower place in the same column. The stage is changed inside Edit.
+A Kanban board with one column per stage. Each card shows the title, the client's name, the client's email and phone, and a tag for how the operator contacted them. A three-dot menu in the corner offers Edit and Delete. The edit window holds the title, client, stage, email, phone, link, and contact channel, in that order, plus Delete. Choosing New client in that list shows the client's name, contact name, country, city, type, and notes, and saving creates the client with the deal. A client with the same name is reused. The website is only in that window. Email, phone, and link are saved on the client. Dragging a card chooses the column and the slot inside it, including a higher or lower place in the same column. The stage is changed inside Edit.
 
-### Tasks
+### Calendar
 
-A list showing description, related company, due date, and completion. The operator can filter by open, done, or overdue, and can toggle completion.
+Day, week, and month views. The week starts on Monday. Day and week show 08:00 to 20:00, and an entry outside that range still appears at the edge of the grid. **+** opens a form for the type, description, optional client, date, start, end, and notes. On those grids, a light blue slot follows the pointer, and clicking or dragging it opens the same form with the chosen times. Nothing is saved until Save. A task can be marked done. Delete is available while editing. Clicking an entry opens the same form. An entry does not span two days. The dashboard card for upcoming tasks opens this screen.
 
 ### Import
 
-The operator chooses a CSV, Excel, or PDF file. The sheet stays on the Import page as a table: the first row is the column names, and each following row is one client. Nothing is saved, and the Companies page does not open, until the operator presses **Send to Companies**. After that the Import page stays open and reports how many companies were added.
+The operator chooses a CSV, Excel, or PDF file. The sheet stays on the Import page as a table: the first row is the column names, and each following row is one client. Nothing is saved, and the Clients page does not open, until the operator presses **Send to Clients**. After that the Import page stays open and reports how many clients were added.
 
-Checked rows become companies. They do not become pipeline cards. A column named company, club, client, or name is used as the company name. Contact, email, phone, country, city, website, and type fill those fields when the header matches, including common variants such as email address, correo, phone number, teléfono, website link, and sitio web. Every other column is kept in the company notes. A Notes line with that same label, or a line that is only an email, a web address, or a phone number, is moved into the matching column when that column is empty. A sentence stays in Notes. A column that already has a value is not replaced.
+Checked rows become clients. They do not become pipeline cards. A column named company, club, client, or name is used as the client's name. Contact, email, phone, country, city, website, and type fill those fields when the header matches, including common variants such as email address, correo, phone number, teléfono, website link, and sitio web. Every other column is kept in the client notes. A Notes line with that same label, or a line that is only an email, a web address, or a phone number, is moved into the matching column when that column is empty. A sentence stays in Notes. A column that already has a value is not replaced.
 
 A CSV is read by the app. Commas and semicolons both work, so an Excel “Save As CSV” file from a European computer works. A real `.xlsx` or `.xls` file is read by a local copy of SheetJS. A PDF is read by a local copy of PDF.js, and only when the page contains real text laid out in columns. A scanned PDF has no text to read, and the screen says so. The PDF reader needs the page to be opened from a local server, not as a `file://` page.
 
-Sending the same client again does not create a second company. The file itself is not stored.
+Sending the same client again does not create a second client. The file itself is not stored.
 
 This is not the later import from an external European business database. That import stays out of scope.
 

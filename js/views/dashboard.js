@@ -6,17 +6,17 @@ CRM.views.dashboard = {
   render(root) {
     const metrics = CRM.store.metrics();
     const cards = [
-      ["Total companies", metrics.totalCompanies, "companies"],
+      ["Total clients", metrics.totalCompanies, "companies"],
       ["Active opportunities", metrics.activeOpportunities, "pipeline"],
       ["Won opportunities", metrics.wonOpportunities, "pipeline"],
-      ["Upcoming tasks", metrics.upcomingTasks, "tasks"]
+      ["Upcoming tasks", metrics.upcomingTasks, "calendar"]
     ];
 
     root.innerHTML = `
       <header class="page-header">
         <div>
           <h1>Dashboard</h1>
-          <p class="lede">These figures come from the companies, opportunities, and tasks stored in this browser.</p>
+          <p class="lede">These figures come from the clients, opportunities, and tasks stored in this browser.</p>
         </div>
       </header>
       <section class="kpis">
