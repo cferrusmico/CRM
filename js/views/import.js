@@ -56,13 +56,16 @@ CRM.views.import = {
       : "";
     const table = preview
       ? `
-        <div class="toolbar import-toolbar">
-          <label>Client's name column
-            <select data-name>${nameOptions}</select>
-          </label>
-          <button type="button" class="primary" data-send${checkedCount ? "" : " disabled"}>Send to Clients</button>
+        <div class="import-panel">
+        <div class="import-bar">
+          <p class="count">${preview.rows.length === 1 ? "1 client" : `${preview.rows.length} clients`} in ${CRM.escape(preview.fileName)}</p>
+          <div class="import-actions">
+            <label>Client's name column
+              <select data-name>${nameOptions}</select>
+            </label>
+            <button type="button" class="primary" data-send${checkedCount ? "" : " disabled"}>Send to Clients</button>
+          </div>
         </div>
-        <p class="count">${preview.rows.length} clients in ${CRM.escape(preview.fileName)}</p>
         <div class="table-wrap">
           <table class="import-table">
             <thead>
@@ -81,6 +84,7 @@ CRM.views.import = {
             </tbody>
           </table>
         </div>
+        </div>
       `
       : "";
 
@@ -88,7 +92,7 @@ CRM.views.import = {
       <header class="page-header">
         <div>
           <h1>Import</h1>
-          <p class="lede">Choose a CSV, Excel, or PDF file. Each row should be one client. Nothing is saved until you send the checked rows to Clients. A PDF works only when the file contains real text in a table. A scanned page cannot be read.</p>
+          <p class="lede">Import your own client database. Choose CSV, Excel or PDF file.</p>
         </div>
         <button type="button" class="primary" data-import>Import file</button>
         <input type="file" data-file accept=".csv,.xlsx,.xls,.pdf,text/csv,application/pdf" hidden>
