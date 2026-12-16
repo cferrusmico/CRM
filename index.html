@@ -3,18 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dashboard · CRM</title>
+  <title>CRM</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/main.css?v=22">
+  <link rel="stylesheet" href="css/main.css?v=26">
 </head>
 <body>
-  <div class="app">
+  <div id="gate" class="gate">
+    <p class="gate-status">Checking your session…</p>
+  </div>
+  <div class="app" id="shell" hidden>
     <aside class="sidebar">
       <div class="brand">
         <strong>CRM</strong>
-        <span>Practice data on this computer</span>
+        <span>Private workspace</span>
       </div>
       <nav class="nav" aria-label="Primary">
         <button type="button" class="nav-btn is-active" data-view="dashboard" aria-current="page">Dashboard</button>
@@ -23,22 +26,36 @@
         <button type="button" class="nav-btn" data-view="calendar">Calendar</button>
         <button type="button" class="nav-btn" data-view="import">Import</button>
       </nav>
-      <div class="sidebar-foot">
-        <button type="button" class="restore" data-restore>Restore sample data</button>
-      </div>
     </aside>
-    <main id="view" class="view"></main>
+    <main class="main">
+      <div class="account-menu">
+        <button type="button" class="account-trigger" aria-expanded="false" aria-controls="account-panel">
+          <strong data-account-name>Account</strong>
+          <span data-account-workspace></span>
+        </button>
+        <div id="account-panel" class="account-panel" hidden>
+          <h2>Account settings</h2>
+          <div data-account-form></div>
+        </div>
+      </div>
+      <p id="sync-error" class="sync-error" hidden></p>
+      <div id="view" class="view"></div>
+    </main>
   </div>
-  <script src="js/vendor/xlsx.full.min.js?v=6"></script>
-  <script src="js/vendor/pdf.min.js?v=6"></script>
+  <!-- js/config.js is local and gitignored. Copy js/config.example.js. A missing file shows setup instructions. -->
+  <script src="js/config.js?v=1"></script>
+  <script src="js/vendor/supabase.js?v=1"></script>
   <script src="js/data.js?v=14"></script>
-  <script src="js/store.js?v=14"></script>
+  <script src="js/store.js?v=15"></script>
   <script src="js/import-file.js?v=6"></script>
-  <script src="js/views/dashboard.js?v=15"></script>
+  <script src="js/views/dashboard.js?v=16"></script>
   <script src="js/views/clients.js?v=15"></script>
   <script src="js/views/pipeline.js?v=13"></script>
   <script src="js/views/calendar.js?v=17"></script>
   <script src="js/views/import.js?v=16"></script>
-  <script src="js/app.js?v=14"></script>
+  <script src="js/views/auth.js?v=1"></script>
+  <script src="js/views/account.js?v=3"></script>
+  <script src="js/auth.js?v=1"></script>
+  <script src="js/app.js?v=17"></script>
 </body>
 </html>

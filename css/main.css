@@ -78,8 +78,7 @@ a:focus-visible {
   letter-spacing: -0.04em;
 }
 
-.brand span,
-.sidebar-foot {
+.brand span {
   color: var(--muted);
   font-size: 12px;
 }
@@ -123,26 +122,76 @@ a:focus-visible {
   transform: translateY(-50%);
 }
 
-.sidebar-foot {
-  margin-top: auto;
-  padding: 0 10px;
+.main {
+  position: relative;
+  min-width: 0;
 }
 
-.restore {
-  padding: 0;
-  border: none;
-  background: none;
+.account-menu {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 20px 0;
+}
+
+.account-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: min(280px, 100%);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: right;
+}
+
+.account-trigger strong {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.account-trigger span {
   color: var(--muted);
   font-size: 12px;
-  text-align: left;
+  overflow-wrap: anywhere;
 }
 
-.restore:hover {
-  color: var(--text);
+.account-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(360px, calc(100% - 40px));
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.account-panel[hidden] {
+  display: none;
+}
+
+.account-panel h2 {
+  font-size: 16px;
+}
+
+.account-panel .form-actions {
+  justify-content: flex-start;
+  align-items: center;
 }
 
 .view {
-  padding: 28px;
+  padding: 16px 28px 28px;
   min-width: 0;
 }
 
@@ -1048,10 +1097,118 @@ textarea {
   margin-top: 4px;
 }
 
+.app[hidden],
+.gate[hidden] {
+  display: none;
+}
+
+.gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.gate-status {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.auth-card {
+  width: min(440px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 28px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.auth-card h1 {
+  color: var(--accent);
+  font-size: 28px;
+}
+
+.auth-form,
+.account-form,
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.account-panel .account-form {
+  max-width: none;
+}
+
+.auth-form input,
+.account-form input {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 8px 10px;
+}
+
+.account-form input[readonly] {
+  background: var(--bg);
+}
+
+.auth-card .primary,
+.auth-actions .primary,
+.auth-actions .ghost {
+  width: 100%;
+}
+
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.auth-links button,
+.sign-out {
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+.auth-links button {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.sign-out {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sync-error {
+  margin: 0;
+  padding: 16px 28px 0;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 @media (max-width: 800px) {
   .app {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
+  }
+
+  .sidebar,
+  .main,
+  .account-menu {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .sidebar {
@@ -1082,8 +1239,17 @@ textarea {
     transform: none;
   }
 
-  .sidebar-foot {
-    margin-top: 0;
+  .account-menu {
+    padding: 12px 16px 0;
+  }
+
+  .account-panel {
+    right: 16px;
+    width: min(360px, calc(100% - 32px));
+  }
+
+  .sync-error {
+    padding: 12px 16px 0;
   }
 
   .view {

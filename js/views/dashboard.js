@@ -16,7 +16,7 @@ CRM.views.dashboard = {
       <header class="page-header">
         <div>
           <h1>Dashboard</h1>
-          <p class="lede">These figures come from the clients, opportunities, and tasks stored in this browser.</p>
+          <p class="lede">These figures come from the clients, opportunities, and tasks in this workspace.</p>
         </div>
       </header>
       <section class="kpis">

@@ -10,7 +10,9 @@ This document is the source of truth for what to build, and in what order.
 
 ## Who it is for
 
-One operator, who is also learning full-stack development. The first usable version runs in the browser with fictional data. Real business data and a public deployment wait until authentication and Row Level Security are in place.
+Each client organisation has its own workspace. A person signs up with their name and company, confirms their email, and becomes the owner of that workspace. More than one person can belong to a workspace later. Team invitations, billing, and switching between workspaces are not built yet.
+
+The owner of this project is also learning full-stack development. Real business data and a public deployment wait until [sql/schema.sql](sql/schema.sql) has been applied to the Supabase project.
 
 ## Success for the first usable CRM
 
@@ -28,15 +30,15 @@ Allowed now:
 - HTML
 - CSS
 - Vanilla JavaScript
+- Supabase Authentication and Postgres
+- SQL
+- GitHub
 
 Allowed only in a later, approved phase:
 
-- Supabase
-- SQL
-- GitHub
 - Vercel
 
-Not used at this stage: React, TypeScript, CSS frameworks, router libraries, and build tools.
+Not used: React, TypeScript, CSS frameworks, router libraries, and build tools. The service-role key is not used in the browser.
 
 ## Records
 
@@ -140,10 +142,9 @@ This is not the later import from an external European business database. That i
 
 ## How the pieces communicate
 
-Two stages, on purpose:
+Screens ask [js/store.js](js/store.js) for companies, opportunities, and tasks. The store keeps those lists in memory and saves them to Supabase for the signed-in workspace. [js/auth.js](js/auth.js) handles the session. The page sends the publishable anon key. Postgres stores the rows, and Row Level Security decides which ones come back. There is no separate custom server.
 
-1. **Now.** The browser holds fictional companies, opportunities, and tasks. Creating, editing, and deleting update that data and a copy in `localStorage`, so a refresh keeps the changes. [sql/schema.sql](sql/schema.sql) defines the same records in Postgres. The screens do not call it yet.
-2. **Later phase.** The same screens call Supabase. The page sends the public anon key. Postgres stores the rows. Row Level Security is already enabled on the tables, with no policies, so the anon key cannot read or write until login adds those policies. There is no separate custom server in the current plan.
+A confirmed sign-up creates `profiles`, `workspaces`, and an owner row in `workspace_members`. Companies, opportunities, and tasks carry `workspace_id`. Contact name and notes stay as columns on those records. There is no separate contacts table or notes table.
 
 The service role key bypasses Row Level Security. It must never be placed in frontend code or committed to git.
 
@@ -151,14 +152,13 @@ The CRM and the future padel database share one Supabase project. Tables will be
 
 ## Non-goals until a later approved phase
 
-- Connecting the frontend to Supabase, or turning on authentication
-- Row Level Security policies. The tables enable the lock. The rules that let a signed-in user through come with login.
 - Importing companies from an external European business database
 - Searching a live European business directory
 - Discovering new businesses automatically
 - A daily update job
 - Deploying to Vercel
 - Loading real business data
+- Team invitations, billing, social login, and switching between workspaces
 
 ## Roadmap
 
@@ -166,10 +166,10 @@ Each phase waits for explicit approval before the next one starts.
 
 1. Project structure and documentation. Done.
 2. Frontend with fictional data. Done. Add, edit, and delete persist in the browser.
-3. Database in Supabase. Schema written in [sql/schema.sql](sql/schema.sql). Run that file once in the Supabase SQL editor. The app is not connected, and login is still later.
-4. Connect the frontend to Supabase.
-5. CRUD operations against the database.
-6. Authentication and database security. Required before real business data or a public deploy.
+3. Database in Supabase. [sql/schema.sql](sql/schema.sql) is the script for a new project, including workspaces and Row Level Security. Run it once in the SQL editor.
+4. Connect the frontend to Supabase. Done. The store calls Supabase for the signed-in workspace.
+5. CRUD operations against the database. Done. The existing screens use the same store functions.
+6. Authentication and database security. Done. Email sign-in and private workspaces. Required before real business data or a public deploy.
 7. Finish the remaining CRM behavior.
 8. European padel business database, in the same Supabase project.
 9. Automated collection and daily updates.

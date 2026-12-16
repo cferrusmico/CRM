@@ -1,66 +1,12 @@
-/* The only module that reads and writes records.
-   Screens call these functions. Today the records live in memory and localStorage.
-   A later phase can call Supabase from here without rewriting the screens. */
+/* The only module that reads and writes CRM records.
+   Screens call these functions and keep using the in-memory lists.
+   After sign-in, the lists are loaded from the signed-in workspace in Supabase.
+   The old pah-crm-v1 browser copy is left untouched and is not read. */
 
-const STORAGE_KEY = "pah-crm-v1";
-
-const STAGE_MAP = {
-  New: "Lead",
-  Contacted: "Contact",
-  Qualified: "B2B registration pending",
-  Proposal: "B2B registration pending",
-  Negotiation: "B2B registration pending"
-};
-
-function migrateOpportunities(opportunities) {
-  const fromClub = opportunities
-    .filter((item) => item.stage === "Working with club")
-    .sort((a, b) => (Number(a.position) || 0) - (Number(b.position) || 0));
-  if (fromClub.length) {
-    const wonPositions = opportunities
-      .filter((item) => item.stage === "Won")
-      .map((item) => Number(item.position) || 0);
-    let next = wonPositions.length ? Math.max(...wonPositions) + 1 : 0;
-    fromClub.forEach((item) => {
-      item.stage = "Won";
-      item.position = next;
-      next += 1;
-    });
-  }
-
-  opportunities.forEach((item) => {
-    if (Object.prototype.hasOwnProperty.call(item, "value")) {
-      item._legacyValue = Number(item.value) || 0;
-      delete item.value;
-    }
-    if (STAGE_MAP[item.stage]) item.stage = STAGE_MAP[item.stage];
-    if (!CRM.STAGES.includes(item.stage)) item.stage = "Lead";
-    if (!CRM.CHANNELS.includes(item.channel)) item.channel = "";
-  });
-
-  const needsPosition = opportunities.some((item) => typeof item.position !== "number" || Number.isNaN(item.position));
-  if (needsPosition) {
-    CRM.STAGES.forEach((stage) => {
-      const column = opportunities
-        .filter((item) => item.stage === stage)
-        .sort((a, b) => {
-          const aPlaced = typeof a.position === "number" && !Number.isNaN(a.position);
-          const bPlaced = typeof b.position === "number" && !Number.isNaN(b.position);
-          if (aPlaced && bPlaced) return a.position - b.position;
-          if (aPlaced) return -1;
-          if (bPlaced) return 1;
-          return (b._legacyValue || 0) - (a._legacyValue || 0);
-        });
-      column.forEach((item, index) => {
-        item.position = index;
-      });
-    });
-  }
-
-  opportunities.forEach((item) => {
-    delete item._legacyValue;
-  });
-}
+let workspaceId = "";
+let state = { companies: [], opportunities: [], tasks: [] };
+let onChange = null;
+let syncing = Promise.resolve();
 
 const EMAIL_VALUE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WEB_VALUE = /^(https?:\/\/|www\.)\S+$/i;
@@ -113,60 +59,36 @@ function liftCompanyFields(company) {
   company.notes = kept.join("\n").trim();
 }
 
-function migrateTasks(tasks) {
-  tasks.forEach((item) => {
-    if (!CRM.EVENT_TYPES.includes(item.kind)) item.kind = "Task";
-    const date = String(item.dueDate || item.start || "").slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(item.start || "") && date) item.start = `${date}T09:00`;
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(item.end || "") && date) item.end = `${date}T10:00`;
-    if (typeof item.notes !== "string") item.notes = "";
-    if (item.kind !== "Task") item.completed = false;
-    else item.completed = Boolean(item.completed);
-    delete item.dueDate;
-  });
-}
-
-function readState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return CRM.createSeed();
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed.companies) || !Array.isArray(parsed.opportunities) || !Array.isArray(parsed.tasks)) {
-      return CRM.createSeed();
-    }
-    migrateOpportunities(parsed.opportunities);
-    if (!parsed.leadColumnCleared) {
-      parsed.opportunities = parsed.opportunities.filter((item) => item.stage !== "Lead");
-      parsed.leadColumnCleared = true;
-    }
-    parsed.companies.forEach(liftCompanyFields);
-    migrateTasks(parsed.tasks);
-    return parsed;
-  } catch (error) {
-    return CRM.createSeed();
-  }
-}
-
-let state = readState();
-let onChange = null;
-
-function write() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-}
-
-function persist() {
-  write();
-  if (onChange) onChange();
-}
-
-write();
-
 function text(value) {
   return String(value ?? "").trim();
 }
 
 function copyList(list) {
   return list.map((item) => ({ ...item }));
+}
+
+function capture() {
+  return {
+    companies: state.companies.map((item) => ({ ...item })),
+    opportunities: state.opportunities.map((item) => ({ ...item })),
+    tasks: state.tasks.map((item) => ({ ...item }))
+  };
+}
+
+function sameCapture(snapshot) {
+  return JSON.stringify(snapshot) === JSON.stringify(capture());
+}
+
+function reportError(message) {
+  const node = document.getElementById("sync-error");
+  if (!node) return;
+  if (!message) {
+    node.hidden = true;
+    node.textContent = "";
+    return;
+  }
+  node.hidden = false;
+  node.textContent = message;
 }
 
 function columnOrder(stage, exceptId) {
@@ -245,10 +167,225 @@ function companyIdForOpportunity(input) {
   return draft.id;
 }
 
+function minuteStamp(value) {
+  const match = String(value || "").match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/);
+  return match ? `${match[1]}T${match[2]}` : "";
+}
+
+function companyFromRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    contactName: row.contact_name,
+    email: row.email,
+    phone: row.phone,
+    country: row.country,
+    city: row.city,
+    type: row.type,
+    website: row.website,
+    notes: row.notes
+  };
+}
+
+function opportunityFromRow(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    companyId: row.company_id,
+    channel: row.channel,
+    stage: row.stage,
+    position: row.position
+  };
+}
+
+function taskFromRow(row) {
+  return {
+    id: row.id,
+    description: row.description,
+    companyId: row.company_id || "",
+    kind: row.kind,
+    start: minuteStamp(row.starts_at),
+    end: minuteStamp(row.ends_at),
+    notes: row.notes,
+    completed: Boolean(row.completed)
+  };
+}
+
+function companyRow(company, wid) {
+  return {
+    id: company.id,
+    workspace_id: wid,
+    name: company.name,
+    contact_name: company.contactName,
+    email: company.email,
+    phone: company.phone,
+    country: company.country,
+    city: company.city,
+    type: company.type,
+    website: company.website,
+    notes: company.notes
+  };
+}
+
+function opportunityRow(item, wid) {
+  return {
+    id: item.id,
+    workspace_id: wid,
+    title: item.title,
+    company_id: item.companyId,
+    channel: item.channel,
+    stage: item.stage,
+    position: item.position
+  };
+}
+
+function taskRow(item, wid) {
+  return {
+    id: item.id,
+    workspace_id: wid,
+    description: item.description,
+    company_id: item.companyId || null,
+    kind: item.kind,
+    starts_at: item.start,
+    ends_at: item.end,
+    notes: item.notes,
+    completed: Boolean(item.completed)
+  };
+}
+
+async function fetchRows(table, columns, wid) {
+  const pageSize = 1000;
+  const rows = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await CRM.supabase
+      .from(table)
+      .select(columns)
+      .eq("workspace_id", wid)
+      .order("id")
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    const batch = data || [];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+  return rows;
+}
+
+async function writeChunks(table, rows) {
+  const size = 200;
+  for (let index = 0; index < rows.length; index += size) {
+    const { error } = await CRM.supabase.from(table).upsert(rows.slice(index, index + size));
+    if (error) throw error;
+  }
+}
+
+async function deleteMissing(table, ids, wid) {
+  const keep = new Set(ids);
+  const existing = await fetchRows(table, "id", wid);
+  const stale = existing.map((row) => row.id).filter((id) => !keep.has(id));
+  const size = 100;
+  for (let index = 0; index < stale.length; index += size) {
+    const { error } = await CRM.supabase
+      .from(table)
+      .delete()
+      .eq("workspace_id", wid)
+      .in("id", stale.slice(index, index + size));
+    if (error) throw error;
+  }
+}
+
+async function writeSnapshot(wid, snapshot) {
+  await writeChunks("companies", snapshot.companies.map((item) => companyRow(item, wid)));
+  await writeChunks("opportunities", snapshot.opportunities.map((item) => opportunityRow(item, wid)));
+  await writeChunks("tasks", snapshot.tasks.map((item) => taskRow(item, wid)));
+  await deleteMissing("tasks", snapshot.tasks.map((item) => item.id), wid);
+  await deleteMissing("opportunities", snapshot.opportunities.map((item) => item.id), wid);
+  await deleteMissing("companies", snapshot.companies.map((item) => item.id), wid);
+  reportError("");
+}
+
+async function reload(wid) {
+  const [companies, opportunities, tasks] = await Promise.all([
+    fetchRows("companies", "*", wid),
+    fetchRows("opportunities", "*", wid),
+    fetchRows("tasks", "*", wid)
+  ]);
+  if (workspaceId !== wid) return;
+  state = {
+    companies: companies.map(companyFromRow),
+    opportunities: opportunities.map(opportunityFromRow),
+    tasks: tasks.map(taskFromRow)
+  };
+}
+
+function persist() {
+  if (!workspaceId || !CRM.supabase) return;
+  if (onChange) onChange();
+  const snapshot = capture();
+  const wid = workspaceId;
+  const job = syncing.then(() => writeSnapshot(wid, snapshot));
+  syncing = job.then(() => {}, () => {});
+  job.catch(async (error) => {
+    if (workspaceId !== wid || !sameCapture(snapshot)) return;
+    reportError(`The last change could not be saved. ${error.message || "Try again."}`);
+    try {
+      await reload(wid);
+    } catch (reloadError) {
+      reportError(reloadError.message || "The workspace could not be reloaded.");
+    }
+    if (onChange && workspaceId === wid) onChange();
+  });
+}
+
+function privateSample() {
+  const seed = CRM.createSeed();
+  const ids = new Map();
+  seed.companies.forEach((company) => {
+    const id = crypto.randomUUID();
+    ids.set(company.id, id);
+    company.id = id;
+  });
+  seed.opportunities.forEach((item) => {
+    item.id = crypto.randomUUID();
+    item.companyId = ids.get(item.companyId) || "";
+  });
+  seed.tasks.forEach((item) => {
+    item.id = crypto.randomUUID();
+    item.companyId = ids.get(item.companyId) || "";
+  });
+  return {
+    companies: seed.companies,
+    opportunities: seed.opportunities,
+    tasks: seed.tasks
+  };
+}
+
 CRM.store = {
+  setWorkspace(id) {
+    workspaceId = id || "";
+  },
+
+  clear() {
+    workspaceId = "";
+    state = { companies: [], opportunities: [], tasks: [] };
+    reportError("");
+  },
+
+  async load() {
+    const wid = workspaceId;
+    if (!wid || !CRM.supabase) throw new Error("Sign in before loading the workspace.");
+    await reload(wid);
+    reportError("");
+    if (onChange) onChange();
+  },
+
   subscribe(listener) {
     onChange = listener;
   },
+
+  reportError,
 
   listCompanies() {
     return copyList(state.companies);
@@ -437,7 +574,8 @@ CRM.store = {
   },
 
   restoreSample() {
-    state = CRM.createSeed();
+    if (!workspaceId) return;
+    state = privateSample();
     persist();
   }
 };
